@@ -23,10 +23,17 @@ export function supabaseServer() {
 // Every select policy on these tables is `using (true)` (checked 2026-11-27), so this reader sees
 // exactly the rows the anon key sees. Do not use it for a table whose policy restricts rows: the
 // service key would bypass that policy. Without the key (a local run, a preview) it reads as anon.
+// The service key, or null. A value containing "*" is the masked placeholder the Netlify CLI
+// puts into local builds for a secret variable (found 2026-11-27); it is not a key.
+function serviceKey(): string | null {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return key && !key.includes("*") ? key : null;
+}
+
 export function supabaseUsageReader() {
   if (typeof window !== "undefined") throw new Error("supabaseUsageReader is server-only");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = serviceKey();
   if (!url || !key) return supabaseServer();
   return createClient(url, key, { auth: { persistSession: false } });
 }
@@ -35,5 +42,5 @@ export function supabaseUsageReader() {
 // The profile root carries it as data-vu-reader, so a deploy can be checked from outside before
 // the database closes anonymous access: a page that says "anon" would go empty the moment it does.
 export function usageReaderKind(): "server" | "anon" {
-  return process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY ? "server" : "anon";
+  return process.env.NEXT_PUBLIC_SUPABASE_URL && serviceKey() ? "server" : "anon";
 }

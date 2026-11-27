@@ -33,6 +33,13 @@ test("the usage reader uses the service key when the server has one, and the ano
   });
 });
 
+test("the masked placeholder a local Netlify build carries is not taken for a key", () => {
+  withEnv({ NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "****************J_WY" }, () => {
+    assert.equal(keyOf(supabaseUsageReader()), "anon-key");
+    assert.equal(usageReaderKind(), "anon");
+  });
+});
+
 test("the usage reader refuses to run in a browser", () => {
   withEnv({ NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "service-key" }, () => {
     const scope = globalThis as { window?: unknown };
@@ -42,7 +49,7 @@ test("the usage reader refuses to run in a browser", () => {
 });
 
 test("every read of a usage table goes through the usage reader, and it is used for nothing else", () => {
-  const sources = ["lib/data.ts", "lib/leaderboard-data.ts", "components/site-ticker.tsx"]
+  const sources = ["lib/data.ts", "lib/leaderboard-data.ts", "lib/ticker-facts.ts"]
     .map((file) => readFileSync(`packages/web/src/${file}`, "utf8"));
   for (const source of sources) {
     // no usage table is reached from the anon reader, directly or through a kept `sb`

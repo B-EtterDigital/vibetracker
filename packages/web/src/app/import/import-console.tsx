@@ -4,10 +4,11 @@
 // A ccusage file is read in this browser and never uploaded. A Viberank link is read by our
 // server from viberank.app (one fixed host) and the answer comes back here; nothing is stored.
 
-import { useId, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { parseCcusageExport } from "../../../../core/src/import/ccusage.ts";
 import { previewOf, type ImportPreview, type ImportPreviewAnswer } from "../../lib/import-preview";
 import { t } from "../../lib/i18n";
+import { supabaseBrowser, supabaseBrowserConfigured } from "../../lib/supabase-browser";
 
 type Source = "viberank" | "ccusage";
 type State =
@@ -58,7 +59,79 @@ function DailyBars({ preview }: { preview: ImportPreview }) {
   );
 }
 
-export function Preview({ preview, source }: { preview: ImportPreview; source: Source }) {
+type SaveBody = { source: "viberank"; input: string } | { source: "ccusage"; text: string };
+type SaveState =
+  | { kind: "checking" }
+  | { kind: "signed-out" }
+  | { kind: "ready"; token: string }
+  | { kind: "busy"; token: string }
+  | { kind: "saved"; token: string; profile: string; days: number }
+  | { kind: "removed"; token: string; profile: string }
+  | { kind: "failed"; token: string | null; message: string };
+
+type SaveAnswer =
+  | { ok: true; action: "saved"; days: number; profile: string }
+  | { ok: true; action: "removed"; profile: string }
+  | { ok: false; message: string };
+
+// Saving needs the viber's own session; the server checks the rest (whose profile it is).
+function SaveBar({ body }: { body: SaveBody }) {
+  const [state, setState] = useState<SaveState>({ kind: "checking" });
+
+  useEffect(() => {
+    if (!supabaseBrowserConfigured()) { setState({ kind: "signed-out" }); return; }
+    let live = true;
+    supabaseBrowser().auth.getSession().then(
+      ({ data }) => { if (live) setState(data.session ? { kind: "ready", token: data.session.access_token } : { kind: "signed-out" }); },
+      () => { if (live) setState({ kind: "signed-out" }); },
+    );
+    return () => { live = false; };
+  }, []);
+
+  async function send(token: string, remove: boolean) {
+    setState({ kind: "busy", token });
+    try {
+      const response = await fetch("/api/import/save", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify(remove ? { source: body.source, action: "remove" } : body),
+      });
+      const answer = (await response.json()) as SaveAnswer;
+      if (!answer.ok) setState({ kind: "failed", token, message: answer.message });
+      else if (answer.action === "saved") setState({ kind: "saved", token, profile: answer.profile, days: answer.days });
+      else setState({ kind: "removed", token, profile: answer.profile });
+    } catch (error) {
+      setState({ kind: "failed", token, message: t("import.save.offline", "Could not reach VibeUsage ({reason}). Nothing was saved.", { reason: error instanceof Error ? error.message : "network" }) });
+    }
+  }
+
+  if (state.kind === "checking") return <p className="vimport-hint">{t("import.save.checking", "Checking whether you are signed in…")}</p>;
+  if (state.kind === "signed-out") {
+    return <p>{t("import.save.needSignIn", "Sign in to save it to your own profile.")} <a className="vimport-link" href="/account">{t("import.save.signInLink", "Sign in")}</a></p>;
+  }
+  const token = state.token;
+  return (
+    <div className="vimport-save">
+      {state.kind === "saved" ? (
+        <p role="status">{t("import.save.saved", "Saved: {days} days are on your profile, marked as imported.", { days: state.days })} <a className="vimport-link" href={state.profile}>{t("import.save.viewProfile", "Open your profile")}</a></p>
+      ) : state.kind === "removed" ? (
+        <p role="status">{t("import.save.removed", "Removed. Your profile shows only your own uploads again.")} <a className="vimport-link" href={state.profile}>{t("import.save.viewProfile", "Open your profile")}</a></p>
+      ) : null}
+      {state.kind === "failed" ? <p className="vimport-error" role="alert">{state.message}</p> : null}
+      <div className="vimport-actions">
+        <button type="button" className="vimport-primary" disabled={!token || state.kind === "busy"} onClick={() => token && send(token, false)}>
+          {state.kind === "busy" ? t("import.save.busy", "Saving…") : state.kind === "saved" ? t("import.save.again", "Save again") : t("import.save.button", "Save to my profile")}
+        </button>
+        {state.kind === "saved" ? (
+          <button type="button" className="vimport-quiet" onClick={() => token && send(token, true)}>{t("import.save.remove", "Remove this import")}</button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function Preview({ preview, source, save }: { preview: ImportPreview; source: Source; save?: SaveBody }) {
   const topMax = preview.topModels[0]?.usd ?? 0;
   const ref = preview.ref ? ` · @${preview.ref}` : "";
   return (
@@ -103,10 +176,11 @@ export function Preview({ preview, source }: { preview: ImportPreview; source: S
       </div>
       <div className="vimport-next">
         <h2>{t("import.next.title", "Adding it to your profile")}</h2>
-        {source === "ccusage" ? (
-          <p>{t("import.next.ccusage", "Today this runs from your terminal, where your own logs are, so overlap is removed before anything leaves your machine:")} <code>npx vibetrack import cc.json</code> <code>npx vibetrack upload</code></p>
+        {save ? <SaveBar body={save} /> : null}
+        {source === "viberank" ? (
+          <p className="vimport-hint">{t("import.next.viberankOwner", "Only your own Viberank profile can be saved: its handle has to be the GitHub account your VibeUsage profile is tied to.")}</p>
         ) : (
-          <p>{t("import.next.viberank", "Saving a Viberank history to your profile is the next step we are building, from this page and from the vibetrack CLI. Nothing has been stored.")}</p>
+          <p className="vimport-hint">{t("import.next.ccusageCli", "From a terminal instead:")} <code>npx vibetrack import cc.json</code> <code>npx vibetrack upload</code></p>
         )}
       </div>
     </section>
@@ -118,6 +192,7 @@ export function ImportConsole({ initialSource }: { initialSource: Source }) {
   const [state, setState] = useState<State>({ kind: "idle" });
   const [link, setLink] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [fileText, setFileText] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
   const hintId = useId();
@@ -147,6 +222,7 @@ export function ImportConsole({ initialSource }: { initialSource: Source }) {
     setState({ kind: "pending" });
     file.text().then(
       (text) => {
+        setFileText(text);
         const answer = previewOf(parseCcusageExport(text));
         setState(answer.ok ? { kind: "ready", preview: answer.preview } : { kind: "failed", message: answer.message });
       },
@@ -189,7 +265,10 @@ export function ImportConsole({ initialSource }: { initialSource: Source }) {
       )}
 
       {state.kind === "failed" ? <p className="vimport-error" role="alert">{state.message}</p> : null}
-      {state.kind === "ready" ? <Preview preview={state.preview} source={source} /> : null}
+      {state.kind === "ready" ? (
+        <Preview preview={state.preview} source={source}
+          save={source === "viberank" ? { source, input: link } : { source, text: fileText }} />
+      ) : null}
     </div>
   );
 }

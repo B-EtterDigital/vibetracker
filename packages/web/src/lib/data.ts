@@ -1,4 +1,5 @@
 import { supabaseServer, supabaseUsageReader } from "./supabase";
+import { loadIdentityImports, mergeImportsIntoProfile } from "./identity-imports";
 import { publicTrustSignals, type ProfileTrustSignal } from "./profile-trust";
 import { createConsoleTelemetry } from "../../../core/src/telemetry";
 import { normalizeOrchestration, type OrchestrationTrace } from "./profile-orchestration-data";
@@ -70,6 +71,9 @@ export interface ProfileView {
   tokenBreakdown?: Array<{ scope: string; input: number; output: number; cacheRead: number; cacheCreation: number }>;
   agents?: Array<{ agent: string; activeDays: number; cost: number; tokens: number }>;
   rank?: number | null;
+  // Imported histories merged into this view: where from and which days. No amounts here; the
+  // amounts sit in providers, days and models under the import's own provider.
+  imports?: Array<{ source: string; ref: string | null; days: number; firstDay: string; lastDay: string }>;
 }
 
 async function latestFor(filter: { user_id: string } | { identity_id: string } | { handle: string }): Promise<ProfileView["latest"] & { id: string } | null> {
@@ -353,7 +357,7 @@ export async function getProfile(handle: string): Promise<ProfileView | null> {
     const tokenBreakdown = latest ? await tokenBreakdownFor(latest.id) : [];
     const agents = latest ? await agentsFor(latest.id) : [];
 
-    return {
+    const profile: ProfileView = {
       handle: identity?.canonical_handle ?? h?.handle ?? handle,
       created_at: identity?.created_at ?? h?.created_at ?? latest?.created_at ?? "",
       isPremium: Boolean(identity?.is_premium ?? h?.is_premium),
@@ -384,6 +388,9 @@ export async function getProfile(handle: string): Promise<ProfileView | null> {
       // here from a view ordered by spend, which would rank on an amount the owner may not share.
       rank: null,
     };
+    // History the viber imported (Viberank, a ccusage export) is added at read time, counting
+    // only what this upload's own coding rows do not cover (lib/identity-imports).
+    return identity?.id && latest ? mergeImportsIntoProfile(profile, await loadIdentityImports(identity.id)) : profile;
   } catch (error) {
     telemetry.captureError(error, {
       area: "web.profile.load",

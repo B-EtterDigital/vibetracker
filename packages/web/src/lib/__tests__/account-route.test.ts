@@ -36,6 +36,8 @@ const workosCallback = readFileSync("packages/web/src/app/auth/workos/callback/r
 const workosLogout = readFileSync("packages/web/src/app/auth/workos/logout/route.ts", "utf8");
 const workosProxy = readFileSync("packages/web/src/proxy.ts", "utf8");
 const ticker = readFileSync("packages/web/src/components/site-ticker.tsx", "utf8");
+const tickerFacts = readFileSync("packages/web/src/lib/ticker-facts.ts", "utf8");
+const tickerRoute = readFileSync("packages/web/src/app/api/ticker/route.ts", "utf8");
 const globalStyles = readFileSync("packages/web/src/app/globals.css", "utf8");
 
 test("account identity derives only bounded GitHub display fields", () => {
@@ -293,20 +295,25 @@ test("signed-out topbar keeps the retained public profile beside the sign-in chi
   assert.match(controlCss, /\.profileLink\[data-state="signed-out"\]/);
 });
 
-test("global shell ticker uses live board data and remains motion-safe", () => {
+test("global shell ticker uses live board data, is read at request time, and remains motion-safe", () => {
   assert.match(layout, /import \{ SiteTicker \}/);
   assert.match(layout, /<SiteTicker \/>/);
+  // Read at request time through /api/ticker, so no static page bakes in a ticker at build time.
+  assert.match(ticker, /"use client"/);
+  assert.match(ticker, /fetch\("\/api\/ticker"\)/);
+  assert.match(tickerRoute, /export const dynamic = "force-dynamic"/);
+  assert.match(tickerRoute, /tickerItems\(\)/);
   // The leader and the head count come from the same cached list the board renders.
-  assert.match(ticker, /import \{ fetchBoardFacts \} from "\.\.\/lib\/leaderboard-cached"/);
-  assert.match(ticker, /vibetracker_submissions/);
+  assert.match(tickerFacts, /import \{ fetchBoardFacts \} from "\.\/leaderboard-cached"/);
+  assert.match(tickerFacts, /vibetracker_submissions/);
   // Cost is opt-in since 2026-11-27: the ticker reads and prints no dollar amount at all.
-  assert.doesNotMatch(ticker, /total_usd|totalUsd|leaderUsd|fmtUsd|\$\$\{/);
-  assert.match(ticker, /t\("ticker\.leader", "\{handle\} leads with \{ops\} operations"/);
+  for (const source of [ticker, tickerFacts]) assert.doesNotMatch(source, /total_usd|totalUsd|leaderUsd|fmtUsd|\$\$\{/);
+  assert.match(tickerFacts, /t\("ticker\.leader", "\{handle\} leads with \{ops\} operations"/);
+  assert.match(tickerFacts, /t\("ticker\.join", "run \{cmd\} to join", \{ cmd: CLI_RUNNER \}\)/);
   assert.match(layout, /import \{ CLI_RUNNER \} from "\.\.\/lib\/cli-command\.ts"/);
-  assert.match(ticker, /t\("ticker\.join", "run \{cmd\} to join", \{ cmd: CLI_RUNNER \}\)/);
   assert.match(layout, /<code>\{CLI_RUNNER\}<\/code>/);
-  assert.match(ticker, /telemetry\.captureError/);
-  assert.match(ticker, /aria-label="Live board stats"/);
+  assert.match(tickerFacts, /telemetry\.captureError/);
+  assert.match(ticker, /aria-label=\{t\("ticker\.aria", "Live board stats"\)\}/);
   assert.match(ticker, /aria-hidden=\{hidden \|\| undefined\}/);
   assert.match(globalStyles, /@keyframes vticker-roll/);
   assert.match(globalStyles, /@media \(prefers-reduced-motion: reduce\)/);

@@ -19,7 +19,8 @@ const telemetry = createConsoleTelemetry();
 const cachedProfile = unstable_cache(
   async (handle: string) => getProfile(handle),
   ["vibeusage-profile-v1"],
-  { revalidate: 60 },
+  // Tagged so saving or removing an import refreshes the owner's profile at once.
+  { revalidate: 60, tags: ["vibeusage-profile"] },
 );
 
 async function askResolver(handle: string, pass: string | null): Promise<ResolvedVisibility> {

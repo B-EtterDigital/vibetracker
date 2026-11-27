@@ -103,11 +103,13 @@ function loadDataModule(supabaseServer: () => unknown) {
   }).outputText;
   const loaded = { exports: {} as Record<string, unknown> };
   const stubRequire = (id: string) => {
-    if (id === "./supabase") return { supabaseServer };
+    if (id === "./supabase") return { supabaseServer, supabaseUsageReader: supabaseServer };
     if (id === "./leaderboard") return {};
     if (id === "./profile-trust") return { publicTrustSignals: (rows: unknown[]) => rows };
     if (id === "../../../core/src/telemetry") return { createConsoleTelemetry: () => ({ addBreadcrumb() {}, captureError() {} }) };
     if (id === "./profile-orchestration-data") return { normalizeOrchestration: () => undefined };
+    // Imports are merged by their own tested module (import-save.test); here they add nothing.
+    if (id === "./identity-imports") return { loadIdentityImports: async () => [], mergeImportsIntoProfile: (profile: unknown) => profile };
     throw new Error(`unexpected data import: ${id}`);
   };
   new Function("require", "exports", "module", source)(stubRequire, loaded.exports, loaded);

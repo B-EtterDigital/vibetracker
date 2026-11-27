@@ -138,7 +138,7 @@ export interface ImportSummary {
 interface StatedPart { model: string; usd: number }
 
 /** A day's stated parts: its models, plus one entry for whatever the split leaves unexplained. */
-function statedParts(day: ImportedHistory["days"][number]): StatedPart[] {
+export function statedParts(day: ImportedHistory["days"][number]): StatedPart[] {
   if (day.usd <= 0) return [];
   const listed = day.models.filter((part) => part.usd > 0);
   const listedSum = listed.reduce((sum, part) => sum + part.usd, 0);
@@ -280,4 +280,32 @@ export function rebalanceImports(records: readonly NormalizedRecord[]): { record
     }
   }
   return { records: out, changed };
+}
+
+/** One stored row of an import: what the source states for one model on one day. */
+export interface StoredImportRow {
+  day: string;
+  model: string;
+  stated_usd: number;
+  stated_tokens: number | null;
+}
+
+/**
+ * The rows an import is stored as, one per model per day, built from the source's own figures.
+ * Tokens are kept per model only when the source gives them per model.
+ */
+export function storedImportRows(history: ImportedHistory): StoredImportRow[] {
+  const rows: StoredImportRow[] = [];
+  for (const day of history.days) {
+    const tokensByModel = new Map(day.models.map((part) => [part.model, part.tokens ?? null]));
+    for (const part of statedParts(day)) {
+      rows.push({ day: day.date, model: part.model, stated_usd: round4(part.usd), stated_tokens: tokensByModel.get(part.model) ?? null });
+    }
+  }
+  return rows;
+}
+
+/** Split an amount counted for a day over that day's stored rows, in their own proportions. */
+export function splitCounted(parts: ReadonlyArray<{ model: string; usd: number }>, counted: number): number[] {
+  return countedShares(parts, counted);
 }
