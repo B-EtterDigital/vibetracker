@@ -158,7 +158,14 @@ export function canonicalProviderId(raw: string): string {
   return raw.trim().toLowerCase();
 }
 
+const IMPORTED_SOURCE_DISPLAY_NAMES: Readonly<Record<string, string>> = {
+  viberank: "Viberank (imported)",
+  "ccusage-import": "ccusage (imported)",
+};
+
 export function displayProviderName(providerId: string): string {
+  const imported = IMPORTED_SOURCE_DISPLAY_NAMES[providerId.trim().toLowerCase()];
+  if (imported) return imported;
   const cli = LOCAL_CLI_MAP.get(providerId) ?? LOCAL_CLI_MAP.get(resolveLocalCliId(providerId) ?? "");
   if (cli) return cli.name;
   const byok = getByokProvider(providerId);
