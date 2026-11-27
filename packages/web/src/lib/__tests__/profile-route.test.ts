@@ -207,6 +207,10 @@ test("profile first read compresses lifetime scale and puts current evidence bef
   assert.match(page, /hexagon=\{hexagon \? <VibeHexagonInstrument hexagon=\{hexagon\} accent=\{heroAccent\} initialAxis=\{axis\} \/> : null\}/);
   assert.match(layoutModule, /readout: "activity"/);
   assert.match(topStyles, /\.vhex-pane \{[\s\S]*grid-area: 1 \/ 1/);
+  // Found on the live page 2026-11-27: with fill "both" the entrance pinned every label at full
+  // opacity, so selecting an axis could not dim the others.
+  assert.match(topStyles, /\.vhex-node \{[\s\S]*?animation: vhex-fade 0\.5s ease backwards;/);
+  assert.match(topStyles, /\.vhex\[data-active\] \.vhex-node:not\(\[data-on\]\) \{ opacity: 0\.4; \}/);
   assert.match(heroStyles, /\.vhero-banner \{[\s\S]*min-height: clamp\(420px, 62vh, 780px\)/);
   assert.match(heroStyles, /\.vhero-metrics \{[\s\S]*repeat\(4/);
   assert.match(heroStyles, /@media \(max-width: 760px\) \{[\s\S]*min-height: 260px/);
