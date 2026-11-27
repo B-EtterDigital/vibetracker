@@ -152,6 +152,7 @@ function fmtUsd(value: number): string {
 
 export interface FormatImportSummaryOptions {
   backupPath?: string | null;
+  dryRun?: boolean;
 }
 
 /** Format a core `ImportSummary` + warnings as plain, scannable CLI output lines. */
@@ -163,8 +164,9 @@ export function formatViberankImportSummary(
   const sourceLabel = IMPORT_SOURCES[summary.source].label;
   const target = summary.ref ? `${sourceLabel} (${summary.ref})` : sourceLabel;
   const range = summary.firstDay && summary.lastDay ? `${summary.firstDay} → ${summary.lastDay}` : "no range";
+  const verb = opts.dryRun ? "dry run: would import" : "imported";
   const lines: string[] = [
-    `imported ${target}: ${summary.days} day(s) (${range}) · ${summary.records} record(s)`,
+    `${verb} ${target}: ${summary.days} day(s) (${range}) · ${summary.records} record(s)`,
     `  stated: ${fmtUsd(summary.statedUsd)} · counted: ${fmtUsd(summary.countedUsd)} · overlap skipped: ${fmtUsd(summary.overlapUsd)} (${summary.daysFullyCovered} day(s) fully covered by local logs)`,
     `  provenance: provider=${IMPORT_SOURCES[summary.source].provider} · 0 ops · verified=false · re-import replaces`,
   ];
@@ -172,7 +174,7 @@ export function formatViberankImportSummary(
     const parts: string[] = [];
     if (summary.removedPriorImport > 0) parts.push(`${summary.removedPriorImport} prior ${summary.source} row(s)`);
     if (summary.removedLegacySpread > 0) parts.push(`${summary.removedLegacySpread} legacy spread row(s)`);
-    lines.push(`  replaced: ${parts.join(", ")}`);
+    lines.push(`  ${opts.dryRun ? "would replace" : "replaced"}: ${parts.join(", ")}`);
   }
   if (opts.backupPath) {
     lines.push(`  backup: ${opts.backupPath}`);

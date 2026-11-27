@@ -1212,8 +1212,9 @@ async function main() {
       } else if (!result.ok) {
         for (const line of result.lines) console.error(`  ${bad("✗")} ${line}`);
       } else {
+        const firstMarker = parsedImport.dryRun ? dim("·") : ok("✓");
         result.lines.forEach((line, idx) => {
-          if (idx === 0) console.log(`  ${ok("✓")} ${line}`);
+          if (idx === 0) console.log(`  ${firstMarker} ${line}`);
           else console.log(`  ${line.startsWith("  warning:") ? paint(line.trim(), 214) : dim(line.trim())}`);
         });
       }

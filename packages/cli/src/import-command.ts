@@ -201,7 +201,7 @@ export async function executeImportCommand(
       warnings.push("dry-run mode: ledger was not modified.");
     }
 
-    const lines = formatViberankImportSummary(applied.summary, warnings, { backupPath });
+    const lines = formatViberankImportSummary(applied.summary, warnings, { backupPath, dryRun: args.dryRun });
     return {
       ok: true,
       exitCode: 0,
@@ -258,11 +258,12 @@ export async function executeImportCommand(
 
   const tokens = accepted.reduce((sum, r) => sum + (r.rawAmount || 0), 0);
   const usd = Number(accepted.reduce((sum, r) => sum + (r.usdEst || 0), 0).toFixed(2));
+  const verb = args.dryRun ? "dry run: would import" : "imported";
   const lines = [
-    `imported ccusage (${basename(src)}): ${accepted.length} day·model record(s) · ${(tokens / 1e9).toFixed(2)}B tokens · ${fmtUsd(usd)}`,
+    `${verb} ccusage (${basename(src)}): ${accepted.length} day·model record(s) · ${(tokens / 1e9).toFixed(2)}B tokens · ${fmtUsd(usd)}`,
   ];
   if (rebalanced.changed > 0) {
-    lines.push(`  rebalanced: ${rebalanced.changed} stored import row(s) adjusted to avoid double-counting`);
+    lines.push(`  ${args.dryRun ? "would rebalance" : "rebalanced"}: ${rebalanced.changed} stored import row(s) adjusted to avoid double-counting`);
   }
   if (backupPath) lines.push(`  backup: ${backupPath}`);
   for (const warning of warnings) lines.push(`  warning: ${warning}`);

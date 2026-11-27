@@ -263,7 +263,16 @@ test("parseImportArgs and executeImportCommand support viberank/ccusage, --dry-r
     );
     assert.equal(dryRes.ok, true);
     assert.equal(existsSync(store), false, "--dry-run must not write the store");
-    assert.match(dryRes.lines.join("\n"), /dry-run/i);
+    assert.match(dryRes.lines[0], /^dry run: would import Viberank/);
+    assert.doesNotMatch(dryRes.lines[0], /^imported /);
+
+    const dryCcRes = await executeImportCommand(
+      { source: "ccusage", target: CCUSAGE_DAILY_FIXTURE_PATH, dryRun: true, json: false },
+      { storePath: store },
+    );
+    assert.equal(dryCcRes.ok, true);
+    assert.equal(existsSync(store), false, "--dry-run must not write the store");
+    assert.match(dryCcRes.lines[0], /^dry run: would import ccusage/);
   });
 });
 
