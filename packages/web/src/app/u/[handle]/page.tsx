@@ -22,7 +22,6 @@ import {
   UsagePanel,
   type MixBar,
 } from "./panels";
-import { type HeroMetric, type HeroState } from "./profile-hero";
 import { ProfileTop } from "./profile-top";
 import { VibeHexagonInstrument } from "./profile-hexagon";
 import { ProfileDeck } from "./profile-deck";
@@ -31,7 +30,7 @@ import { ModuleSummaries, moduleCardCount } from "./profile-ecosystem";
 import { OwnerVisibility } from "./profile-visibility-ui";
 import { EmbedBridge, MotionGovernor } from "./profile-runtime";
 import { buildInsights, buildProviderMix, buildTraitLevels } from "./profile-page-data";
-import { DemoViewSwitch, deckTabs, demoVisibility, dropDollarLines, pillFor, topBand, type ProfileViewOptions } from "./profile-layout";
+import { DemoViewSwitch, deckTabs, demoVisibility, dropDollarLines, pillFor, topBand, type HeroMetric, type HeroState, type ProfileViewOptions } from "./profile-layout";
 import { C0vibeBand } from "./profile-cta";
 import { SyncRhythm, GitHubContributions } from "./profile-heatmap";
 import { TokenBreakdown, Delegation } from "./profile-tokens";

@@ -66,7 +66,7 @@ function DockSparkline({ daily }: { daily: DeepStats["daily"] }) {
     .join(" ");
   return (
     <svg className="vtooldock-spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
-      <polyline points={points} fill="none" stroke="rgba(46, 232, 214, 0.6)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      <polyline points={points} fill="none" stroke="rgba(var(--vu-accent-rgb), 0.6)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }

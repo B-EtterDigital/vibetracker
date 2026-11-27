@@ -202,10 +202,10 @@ test("rankings panel renders one card per rank and nothing when empty", () => {
   assert.match(rankings, /\{disciplineLabel\(rank\.category\)\.toUpperCase\(\)\}/);
   assert.match(rankings, /of \{rank\.of\} vibers/);
   assert.match(rankings, /\{formatBoardUsd\(rank\.usd\)\}/);
-  // Top-3 placements read mint, the rest bone.
+  // Top-3 placements read in the accent, the rest in ink (theme tokens, so both themes work).
   assert.match(rankings, /data-top3=\{top \? "true" : undefined\}/);
   assert.match(rankingsCss, /grid-template-columns: repeat\(auto-fit, minmax\(140px, 1fr\)\)/);
-  assert.match(rankingsCss, /\.vrank-pos\[data-top3="true"\] \{ color: #2ee8d6; \}/);
+  assert.match(rankingsCss, /\.vrank-pos\[data-top3="true"\] \{ color: var\(--vu-accent\); \}/);
 });
 
 test("rankings fixtures: a top-3 card and its labels derive exactly from the data", () => {

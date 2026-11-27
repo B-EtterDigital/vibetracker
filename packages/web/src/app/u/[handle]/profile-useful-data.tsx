@@ -388,7 +388,7 @@ export function buildProfileBoardData({
         color: INFO_RAMP[topProviders.indexOf(provider) % INFO_RAMP.length],
       }));
       const other = rows.filter(([provider]) => !topProviders.includes(provider)).reduce((sum, [, value]) => sum + value, 0);
-      if (other > 0) segments.push({ id: "other", label: "Other sources", value: other, color: "rgba(217,255,242,0.25)" });
+      if (other > 0) segments.push({ id: "other", label: "Other sources", value: other, color: "rgba(var(--vu-ink-rgb), calc(0.25 * var(--vu-ink-gain)))" });
       return { label: MONTHS[Number(month.slice(5)) - 1] ?? month, sharePct: windowSum > 0 ? (totals[index] / windowSum) * 100 : 0, segments };
     });
   };
@@ -503,7 +503,7 @@ export function buildProfileBoardData({
     if (tail + unattributed > 0 && denominator > 0) coils.push({
       label: unattributed > 0 && tail === 0 ? "unlisted (no model tag)" : "other models",
       pct: ((tail + unattributed) / denominator) * 100 >= 1 ? `${Math.round(((tail + unattributed) / denominator) * 100)}%` : "<1%",
-      color: "rgba(217,255,242,0.3)",
+      color: "rgba(var(--vu-ink-rgb), calc(0.3 * var(--vu-ink-gain)))",
     });
     return coils;
   };

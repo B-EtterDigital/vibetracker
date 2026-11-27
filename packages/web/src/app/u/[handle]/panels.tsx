@@ -97,8 +97,8 @@ function PanelHead({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-// The identity header now lives in profile-hero.tsx (ProfileHero) — the C0LINK-adapted
-// hero with the glow sigil, discipline pills, quick-state rail, and C0VIBE CTAs.
+// The identity header lives in profile-top.tsx (ProfileTop): the top band with the avatar,
+// handle, badges, the Vibe Hexagon and the headline numbers.
 
 // Small geometric stat marks: stroke-only inline SVG, no icon library.
 const WEEK_DOTS = [1.5, 3.67, 5.83, 8, 10.17, 12.33, 14.5];
@@ -215,7 +215,7 @@ function BarRow({ bar }: { bar: MixBar }) {
         ) : null}
         <span className="vprofile-bar-label">{bar.label}</span>
         {bar.tag ? <em className="vprofile-stack-tag">{bar.tag}</em> : null}
-        {bar.top ? <em className="vprofile-top-tag" style={{ color: bar.color }}>top</em> : null}
+        {bar.top ? <em className="vprofile-top-tag" style={{ color: `color-mix(in srgb, ${bar.color} var(--vu-ax-keep), var(--vu-ax-mix))` }}>top</em> : null}
         <span className="vprofile-bar-amount">{bar.amount}</span>
       </div>
       <div className="vprofile-bar-track" aria-hidden="true">

@@ -75,7 +75,7 @@ function SigilCrest() {
       <path d="M 44 24 A 20 20 0 0 1 24 44" fill="none" stroke="#ea7317" strokeWidth="3" />
       <path d="M 24 44 A 20 20 0 0 1 4 24" fill="none" stroke="#ffc64d" strokeWidth="3" />
       <path d="M 4 24 A 20 20 0 0 1 24 4" fill="none" stroke="#9f7cff" strokeWidth="3" />
-      <path d="M 24 13 L 27 21 L 35 24 L 27 27 L 24 35 L 21 27 L 13 24 L 21 21 Z" fill="none" stroke="#eafff8" strokeWidth="2" />
+      <path d="M 24 13 L 27 21 L 35 24 L 27 27 L 24 35 L 21 27 L 13 24 L 21 21 Z" fill="none" stroke="var(--vu-bright)" strokeWidth="2" />
     </svg>
   );
 }
@@ -134,7 +134,7 @@ export function buildBadges(signals: ProfileSignals): BadgeSpec[] {
     badges.push({
       key: "all-rounder",
       title: badges.length >= 3 ? "Multihybrid" : "All-Rounder",
-      color: "#eafff8",
+      color: "var(--vu-bright)",
       criterion: `holds ${badges.length} archetypes at once`,
       sigil: <SigilCrest />,
       crest: true,

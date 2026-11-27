@@ -24,6 +24,28 @@
   --vu-ok: #36e39b;
   --vu-warn: #ffc64d;
   --vu-off: #ff7768;
+  --vu-orange: #f28c33;
+  --vu-violet: #9f7cff;
+  --vu-accent-soft: #9ff4e8;
+  --vu-bright: #eafff8;
+
+  /* The measured plates below the deck (profile.css and its siblings) read these too. They were
+     drawn with ink and accent at many strengths, so those two are also given as channels:
+       rgba(var(--vu-ink-rgb), calc(0.4 * var(--vu-ink-gain)))   ink at 40%, as designed on dark
+     The gain is 1 on dark. Paper needs stronger ink for the same weight, so light raises it and
+     a label drawn at 40% lands near 68%. Lines and washes scale with it. */
+  --vu-ink-rgb: 217, 255, 242;
+  --vu-ink-gain: 1;
+  --vu-accent-rgb: 46, 232, 214;
+  --vu-glint-rgb: 255, 255, 255; /* faint highlight lines and tracks */
+  --vu-shade-rgb: 4, 6, 7;       /* the ring that parts a mark from what is behind it */
+  --vu-shadow-gain: 1;           /* drop shadows are black on both; paper takes far less */
+  --vu-plate: #0d1419;
+  --vu-plate-2: #0b1216;
+  --vu-plate-3: #0a1014;
+  --vu-well: #040607;
+  --vu-on-accent: #040607;       /* text on an accent-filled control */
+  --vu-chip: #0d1419;            /* behind white brand glyphs; dark in both themes */
 }
 [data-vu-theme="light"] .vprofile {
   --vu-ink: #0c1418;
@@ -42,6 +64,35 @@
   --vu-ok: #0b7a4f;
   --vu-warn: #8a5a00;
   --vu-off: #b3261e;
+  --vu-orange: #a4500b;
+  --vu-violet: #5b3fc4;
+  --vu-accent-soft: #0b6a62;
+  --vu-bright: #0c1418;
+  --vu-ink-rgb: 12, 20, 24;
+  --vu-ink-gain: 1.7;
+  --vu-accent-rgb: 11, 129, 119;
+  --vu-glint-rgb: 12, 20, 24;
+  --vu-shade-rgb: 255, 255, 255;
+  --vu-shadow-gain: 0.3;
+  --vu-plate: #ffffff;
+  --vu-plate-2: #f6f9f8;
+  --vu-plate-3: #f1f5f4;
+  --vu-well: #eef3f1;
+  --vu-on-accent: #ffffff;
+  /* The site's own variables are dark-only. Shared pieces used inside a profile (tier badges,
+     buttons, key-value rows) read them, so on paper they point at the paper values. */
+  --fg: var(--vu-ink);
+  --muted: var(--vu-ink-3);
+  --line: var(--vu-line);
+  --bg: var(--vu-surface-2);
+  --panel: var(--vu-plate);
+  --panel-2: var(--vu-plate-2);
+  --accent: var(--vu-accent);
+  --verified: var(--vu-ok);
+  --self: var(--vu-warn);
+  --err: var(--vu-off);
+  --violet: var(--vu-violet);
+  --pink: #a81f8b;
 }
 
 /* ------------------------------------------------------------------ top band */
@@ -484,16 +535,15 @@ html[data-vu-embed] .vdeck-lede, html[data-vu-embed] .vdeck-bar { padding-inline
 /* The host sizes the frame from the posted height, so the frame itself never scrolls. */
 html[data-vu-embed="fit"] { overflow: hidden; }
 
-/* On paper the measured instrument plates are re-inked by inverting lightness and keeping hue:
-   their dark surface becomes paper, mint ink becomes dark ink, and every series colour keeps its
-   hue. The plates were drawn with literal dark-theme colours, so this is a bridge that makes
-   them read correctly in light today; the lasting fix is to move them onto the --vu-* tokens.
-   Photographs and logos are inverted back so they stay true. The filter is a per-pixel colour
-   operation on a static layer, not a blur. */
-[data-vu-theme="light"] .vprofile .vprofile-panel { filter: invert(1) hue-rotate(180deg); }
-[data-vu-theme="light"] .vprofile .vprofile-panel img,
-[data-vu-theme="light"] .vprofile .vprofile-panel picture,
-[data-vu-theme="light"] .vprofile .vprofile-panel video { filter: invert(1) hue-rotate(180deg); }
+/* The measured plates (profile.css and its siblings) take their light colours from the same
+   --vu-* tokens as the top band. Until 2026-11-27 they were re-inked on paper with a colour
+   inversion filter; that bridge is gone. */
+/* The site styles every <code> as a dark chip. Inside a light profile it is a paper chip. */
+[data-vu-theme="light"] .vprofile code {
+  background: var(--vu-well);
+  color: var(--vu-ink);
+  border-color: var(--vu-line);
+}
 
 /* ------------------------------------------------------------------ idle + reduced motion */
 

@@ -33,5 +33,5 @@
   .vprofile-readout__facts dt,
   .vprofile-readout__note
 ) {
-  color: rgba(217, 255, 242, 0.68);
+  color: rgba(var(--vu-ink-rgb), calc(0.68 * var(--vu-ink-gain)));
 }

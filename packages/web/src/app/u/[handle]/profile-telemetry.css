@@ -1,10 +1,22 @@
 .vtelemetry {
-  --vt-current: #2ee8d6;
+  --vt-current: var(--vu-accent);
   --vt-previous: #ffc64d;
+  --vt-surface: #071012;
+  --vt-well: #040708;
+  --vt-cell: #0a1315;
+  --vt-grid: #050a0b;
   overflow: hidden;
   padding: 0;
-  border-color: rgba(46, 232, 214, 0.24);
-  background: #071012;
+  border-color: rgba(var(--vu-accent-rgb), 0.24);
+  background: var(--vt-surface);
+}
+/* Paper values for the scope. The comparison bars keep amber, deepened so they hold on white. */
+[data-vu-theme="light"] .vtelemetry {
+  --vt-previous: #c98a12;
+  --vt-surface: #ffffff;
+  --vt-well: #eef3f1;
+  --vt-cell: #f6f9f8;
+  --vt-grid: #fbfcfc;
 }
 
 .vtelemetry-head {
@@ -13,7 +25,7 @@
   align-items: end;
   gap: 24px;
   padding: 20px 22px 18px;
-  border-bottom: 1px solid rgba(217, 255, 242, 0.1);
+  border-bottom: 1px solid rgba(var(--vu-ink-rgb), calc(0.1 * var(--vu-ink-gain)));
 }
 
 .vtelemetry-kicker {
@@ -25,7 +37,7 @@
 
 .vtelemetry-head h2 {
   margin: 0;
-  color: #eafff8;
+  color: var(--vu-bright);
   font: 650 clamp(1.45rem, 2.5vw, 2.15rem)/1 var(--vp-mono);
   letter-spacing: 0;
 }
@@ -41,7 +53,7 @@
 .vtelemetry-control { gap: 8px; }
 
 .vtelemetry-control > span {
-  color: rgba(217, 255, 242, 0.42);
+  color: rgba(var(--vu-ink-rgb), calc(0.42 * var(--vu-ink-gain)));
   font: 600 8px/1 var(--vp-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -50,9 +62,9 @@
 .vtelemetry-control > div {
   min-height: 30px;
   padding: 2px;
-  border: 1px solid rgba(217, 255, 242, 0.13);
+  border: 1px solid rgba(var(--vu-ink-rgb), calc(0.13 * var(--vu-ink-gain)));
   border-radius: 6px;
-  background: #040708;
+  background: var(--vt-well);
 }
 
 .vtelemetry-control button {
@@ -62,21 +74,21 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: rgba(217, 255, 242, 0.55);
+  color: rgba(var(--vu-ink-rgb), calc(0.55 * var(--vu-ink-gain)));
   cursor: pointer;
   font: 650 9px/1 var(--vp-mono);
   letter-spacing: 0;
   text-transform: uppercase;
 }
 
-.vtelemetry-control button:hover { color: #eafff8; }
-.vtelemetry-control button[aria-pressed="true"] { background: var(--vt-current); color: #03100e; }
+.vtelemetry-control button:hover { color: var(--vu-bright); }
+.vtelemetry-control button[aria-pressed="true"] { background: var(--vt-current); color: var(--vu-on-accent); }
 
 .vtelemetry-readouts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-bottom: 1px solid rgba(217, 255, 242, 0.1);
-  background: #0a1315;
+  border-bottom: 1px solid rgba(var(--vu-ink-rgb), calc(0.1 * var(--vu-ink-gain)));
+  background: var(--vt-cell);
 }
 
 .vtelemetry-readouts > div {
@@ -86,7 +98,7 @@
   align-content: center;
   gap: 7px;
   padding: 17px 20px;
-  border-right: 1px solid rgba(217, 255, 242, 0.08);
+  border-right: 1px solid rgba(var(--vu-ink-rgb), calc(0.08 * var(--vu-ink-gain)));
 }
 
 .vtelemetry-readouts > div:last-child { border-right: 0; }
@@ -94,7 +106,7 @@
 .vtelemetry-readouts span,
 .vtelemetry-readouts small {
   overflow-wrap: anywhere;
-  color: rgba(217, 255, 242, 0.44);
+  color: rgba(var(--vu-ink-rgb), calc(0.44 * var(--vu-ink-gain)));
   font: 600 8.5px/1.2 var(--vp-mono);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -102,29 +114,29 @@
 
 .vtelemetry-readouts strong {
   min-width: 0;
-  color: #eafff8;
+  color: var(--vu-bright);
   font: 650 clamp(1.55rem, 3vw, 2.5rem)/0.95 var(--vp-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
 
 .vtelemetry-readouts strong i {
-  color: rgba(217, 255, 242, 0.35);
+  color: rgba(var(--vu-ink-rgb), calc(0.35 * var(--vu-ink-gain)));
   font-size: 0.46em;
   font-style: normal;
 }
 
-.vtelemetry[data-state="up"] .vtelemetry-delta strong { color: #2ee8d6; }
-.vtelemetry[data-state="down"] .vtelemetry-delta strong { color: #ffc64d; }
-.vtelemetry[data-state="flat"] .vtelemetry-delta strong { color: #a8c0ba; }
+.vtelemetry[data-state="up"] .vtelemetry-delta strong { color: var(--vu-accent); }
+.vtelemetry[data-state="down"] .vtelemetry-delta strong { color: var(--vu-warn); }
+.vtelemetry[data-state="flat"] .vtelemetry-delta strong { color: var(--vu-ink-2); }
 
 .vtelemetry-scope {
   position: relative;
   padding: 18px 22px 16px;
   background:
-    repeating-linear-gradient(0deg, transparent 0 31px, rgba(46, 232, 214, 0.055) 31px 32px),
-    repeating-linear-gradient(90deg, transparent 0 63px, rgba(46, 232, 214, 0.04) 63px 64px),
-    #050a0b;
+    repeating-linear-gradient(0deg, transparent 0 31px, rgba(var(--vu-accent-rgb), 0.055) 31px 32px),
+    repeating-linear-gradient(90deg, transparent 0 63px, rgba(var(--vu-accent-rgb), 0.04) 63px 64px),
+    var(--vt-grid);
 }
 
 .vtelemetry-scope-head,
@@ -143,7 +155,7 @@
 
 .vtelemetry-scope-head code {
   overflow-wrap: anywhere;
-  color: rgba(217, 255, 242, 0.36);
+  color: rgba(var(--vu-ink-rgb), calc(0.36 * var(--vu-ink-gain)));
   font: 600 8px/1.25 var(--vp-mono);
   letter-spacing: 0.08em;
   text-align: right;
@@ -153,14 +165,14 @@
 
 .vtelemetry-legend span {
   gap: 6px;
-  color: rgba(217, 255, 242, 0.58);
+  color: rgba(var(--vu-ink-rgb), calc(0.58 * var(--vu-ink-gain)));
   font: 600 8px/1 var(--vp-mono);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .vtelemetry-key { width: 13px; height: 3px; }
-.vtelemetry-key--current { background: var(--vt-current); box-shadow: 0 0 8px rgba(46, 232, 214, 0.45); }
+.vtelemetry-key--current { background: var(--vt-current); box-shadow: 0 0 8px rgba(var(--vu-accent-rgb), 0.45); }
 .vtelemetry-key--previous { background: var(--vt-previous); }
 
 .vtelemetry-comb {
@@ -170,7 +182,7 @@
   gap: clamp(1px, 0.22vw, 4px);
   height: 172px;
   padding-top: 4px;
-  border-bottom: 1px solid rgba(217, 255, 242, 0.2);
+  border-bottom: 1px solid rgba(var(--vu-ink-rgb), calc(0.2 * var(--vu-ink-gain)));
 }
 
 .vtelemetry-pair {
@@ -192,13 +204,13 @@
 
 .vtelemetry-bar--previous {
   height: var(--vtelemetry-previous);
-  background: rgba(255, 198, 77, 0.36);
+  background: color-mix(in srgb, var(--vt-previous) 36%, transparent);
 }
 
 .vtelemetry-bar--current {
   height: var(--vtelemetry-current);
   background: var(--vt-current);
-  box-shadow: 0 0 8px rgba(46, 232, 214, 0.22);
+  box-shadow: 0 0 8px rgba(var(--vu-accent-rgb), 0.22);
 }
 
 @keyframes vtelemetry-rise {
@@ -209,7 +221,7 @@
 .vtelemetry-axis {
   justify-content: space-between;
   padding-top: 8px;
-  color: rgba(217, 255, 242, 0.34);
+  color: rgba(var(--vu-ink-rgb), calc(0.34 * var(--vu-ink-gain)));
   font: 600 8px/1 var(--vp-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -221,8 +233,8 @@
   gap: 0;
   min-width: 0;
   overflow: hidden;
-  border-top: 1px solid rgba(217, 255, 242, 0.1);
-  background: #0a1315;
+  border-top: 1px solid rgba(var(--vu-ink-rgb), calc(0.1 * var(--vu-ink-gain)));
+  background: var(--vt-cell);
 }
 
 .vtelemetry-tape span {
@@ -230,8 +242,8 @@
   min-width: 0;
   padding: 11px 14px;
   overflow: hidden;
-  border-right: 1px solid rgba(217, 255, 242, 0.08);
-  color: rgba(217, 255, 242, 0.58);
+  border-right: 1px solid rgba(var(--vu-ink-rgb), calc(0.08 * var(--vu-ink-gain)));
+  color: rgba(var(--vu-ink-rgb), calc(0.58 * var(--vu-ink-gain)));
   font: 600 8.5px/1.25 var(--vp-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -250,10 +262,10 @@
   .vtelemetry-controls { justify-content: space-between; }
   .vtelemetry-readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vtelemetry-readouts > div:nth-child(2) { border-right: 0; }
-  .vtelemetry-readouts > div:nth-child(-n + 2) { border-bottom: 1px solid rgba(217, 255, 242, 0.08); }
+  .vtelemetry-readouts > div:nth-child(-n + 2) { border-bottom: 1px solid rgba(var(--vu-ink-rgb), calc(0.08 * var(--vu-ink-gain))); }
   .vtelemetry-tape { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vtelemetry-tape span:nth-child(2) { border-right: 0; }
-  .vtelemetry-tape span:nth-child(-n + 2) { border-bottom: 1px solid rgba(217, 255, 242, 0.08); }
+  .vtelemetry-tape span:nth-child(-n + 2) { border-bottom: 1px solid rgba(var(--vu-ink-rgb), calc(0.08 * var(--vu-ink-gain))); }
 }
 
 @media (max-width: 640px) {
@@ -268,7 +280,7 @@
   .vtelemetry-scope-head code { max-width: 130px; }
   .vtelemetry-comb { height: 132px; gap: 1px; }
   .vtelemetry-tape { grid-template-columns: 1fr; }
-  .vtelemetry-tape span { border-right: 0; border-bottom: 1px solid rgba(217, 255, 242, 0.08); }
+  .vtelemetry-tape span { border-right: 0; border-bottom: 1px solid rgba(var(--vu-ink-rgb), calc(0.08 * var(--vu-ink-gain))); }
   .vtelemetry-tape span:last-child { border-bottom: 0; }
 }
 

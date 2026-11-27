@@ -1,30 +1,20 @@
-/* Profile hero + C0VIBE band.
-   Oriented to the C0VIBE / C0LINK public-profile header so migrating to C0VIBE reads as the same
-   profile: a big banner with a large SQUARE avatar (C0VIBE's 132px square + animated accent ring)
-   and the name bottom-aligned over the banner. Rendered in the locked VibeTRACKER language —
-   monospace, locked palette (#040607 / #0d1419 / #2ee8d6), the C0VIBE starfield as the banner, and
-   a wash taken from the viber's OWN top-discipline colour (signal, never decoration). */
+/* What the top band (profile-top.tsx) keeps from the tall banner hero it replaced, plus the
+   C0VIBE band: the frame with the viber's own accent, the C0VIBE starfield, the square avatar
+   with its animated ring and tier chip (C0VIBE's public-profile avatar, so migrating reads as
+   the same profile), the banner and avatar customiser, and the join band.
+   The banner hero's own layout, metrics, source row and evidence block were removed on
+   2026-11-27; nothing rendered them any more. Colours come from the --vu-* tokens. */
 
 .vhero {
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(46, 232, 214, 0.18);
+  border: 1px solid rgba(var(--vu-accent-rgb), 0.18);
   border-radius: 8px;
   background: #0c1318;
 }
 
 /* ---------------------------------- banner --------------------------------- */
 
-.vhero-banner {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: flex-end;
-  /* 3× the original 260px on desktop (user order 2026-07-15); phones keep a usable share */
-  min-height: clamp(420px, 62vh, 780px);
-  padding: clamp(20px, 3vw, 34px);
-  overflow: hidden;
-}
 .vhero-banner-art {
   position: absolute;
   inset: 0;
@@ -44,17 +34,17 @@
 }
 .vhero-custom-btn {
   cursor: pointer; display: inline-flex; align-items: center;
-  padding: 7px 12px; border: 2px solid rgba(217, 255, 242, 0.25);
-  background: rgba(4, 6, 7, 0.72);
+  padding: 7px 12px; border: 2px solid rgba(var(--vu-ink-rgb), calc(0.25 * var(--vu-ink-gain)));
+  background: rgba(var(--vu-shade-rgb), 0.72);
   font: 700 10.5px/1 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.1em;
-  color: rgba(217, 255, 242, 0.8);
+  color: rgba(var(--vu-ink-rgb), calc(0.8 * var(--vu-ink-gain)));
   transition: border-color 180ms ease, color 180ms ease, transform 180ms ease;
 }
-.vhero-custom-btn:hover { border-color: #f28c33; color: #eafff8; transform: translateY(-1px); }
+.vhero-custom-btn:hover { border-color: #f28c33; color: var(--vu-bright); transform: translateY(-1px); }
 .vhero-custom-btn input { display: none; }
 .vhero-custom-note {
   flex-basis: 100%; margin: 0; padding: 8px 12px; max-width: 42ch;
-  border: 2px solid rgba(242, 140, 51, 0.5); background: rgba(4, 6, 7, 0.88);
+  border: 2px solid rgba(242, 140, 51, 0.5); background: rgba(var(--vu-shade-rgb), 0.88);
   font: 500 10.5px/1.5 var(--vp-mono); color: #ffd9ad; text-align: right;
 }
 /* a viber-chosen avatar image fills the square, under the ring + tier chip */
@@ -66,36 +56,6 @@
 .vhero-avatar:has(.vhero-avatar-img) .vhero-avatar-mark { display: none; }
 /* discipline wash — the viber's own colour bleeding up from the avatar corner, plus a bottom
    scrim so the name and identity keep full contrast over the banner */
-.vhero-banner-wash {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  background:
-    radial-gradient(78% 120% at 7% 110%, color-mix(in srgb, var(--vhero-accent) 40%, transparent), transparent 60%),
-    linear-gradient(0deg, rgba(5, 9, 12, 0.94) 3%, rgba(5, 9, 12, 0.36) 44%, rgba(5, 9, 12, 0.1));
-}
-.vhero-banner-grid {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.4;
-  background-image:
-    linear-gradient(rgba(217, 255, 242, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(217, 255, 242, 0.05) 1px, transparent 1px);
-  background-size: 30px 30px;
-  mask-image: linear-gradient(0deg, transparent, #000 72%);
-  -webkit-mask-image: linear-gradient(0deg, transparent, #000 72%);
-}
-
-.vhero-banner-foot {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  gap: clamp(14px, 1.8vw, 22px);
-  width: 100%;
-}
 
 /* ---- square avatar ---- */
 .vhero-avatar {
@@ -111,7 +71,7 @@
   box-shadow:
     0 0 0 7px rgba(3, 8, 11, 0.5),
     0 0 44px -6px color-mix(in srgb, var(--vhero-accent) 45%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    inset 0 1px 0 rgba(var(--vu-glint-rgb), calc(0.08 * var(--vu-ink-gain)));
 }
 @property --vhero-ring {
   syntax: "<angle>";
@@ -138,7 +98,7 @@
   z-index: 1;
   font: 800 42px / 1 var(--vp-mono);
   letter-spacing: 0;
-  color: #eafff8;
+  color: var(--vu-bright);
   text-shadow: 0 0 22px color-mix(in srgb, var(--vhero-accent) 60%, transparent);
 }
 .vhero-avatar-tier {
@@ -149,8 +109,8 @@
   transform: translateX(-50%);
   padding: 4px 9px;
   border-radius: 999px;
-  border: 1px solid rgba(217, 255, 242, 0.18);
-  background: #0a1014;
+  border: 1px solid rgba(var(--vu-ink-rgb), calc(0.18 * var(--vu-ink-gain)));
+  background: var(--vu-plate-3);
   font: 700 9px/1 var(--vp-mono);
   font-style: normal;
   text-transform: uppercase;
@@ -159,396 +119,58 @@
 }
 
 /* ---- headline over the banner ---- */
-.vhero-headline { min-width: 0; padding-bottom: 4px; }
-.vhero-eyebrow {
-  margin: 0 0 9px;
-  font: 700 10px/1 var(--vp-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.24em;
-  color: var(--vhero-accent);
-}
-.vhero-name {
-  margin: 0;
-  font: 800 3rem / 1.02 var(--vp-mono);
-  letter-spacing: 0;
-  color: #f2fffb;
-  overflow-wrap: anywhere;
-  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.5);
-}
-.vhero-name-line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  min-width: 0;
-}
-.vhero-identity-proof {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 28px;
-  padding: 4px 9px 4px 5px;
-  border: 1px solid rgba(88, 166, 255, 0.7);
-  border-radius: 999px;
-  background: rgba(4, 13, 23, 0.78);
-  color: #a8d3ff;
-  font: 700 10px/1 var(--vp-mono);
-  letter-spacing: 0;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.vhero-identity-proof > span {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #58a6ff;
-  color: #03111f;
-  font: 900 11px/1 var(--vp-mono);
-  letter-spacing: 0;
-}
-.vhero-identity-proof > b { font: inherit; }
-.vhero-identity-proof[data-state="cli"] {
-  border-color: rgba(217, 255, 242, 0.26);
-  color: rgba(217, 255, 242, 0.68);
-}
-.vhero-identity-proof[data-state="cli"] > span {
-  width: 24px;
-  border-radius: 5px;
-  background: rgba(217, 255, 242, 0.12);
-  color: rgba(217, 255, 242, 0.72);
-  font-size: 8px;
-}
-.vhero-identity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 9px;
-  margin: 12px 0 0;
-  font: 600 13px/1 var(--vp-mono);
-  color: color-mix(in srgb, var(--vhero-accent) 88%, white);
-}
-.vhero-dot { width: 3px; height: 3px; border-radius: 999px; background: currentColor; opacity: 0.45; }
-.vhero-tier-chip {
-  padding: 4px 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(217, 255, 242, 0.18);
-  background: rgba(4, 8, 11, 0.55);
-  font: 600 10px/1 var(--vp-mono);
-  letter-spacing: 0.08em;
-  color: rgba(217, 255, 242, 0.7);
-}
 
 /* ---------------------------------- body ----------------------------------- */
 
-.vhero-body {
-  padding: clamp(18px, 2.4vw, 28px);
-}
-.vhero-footprint-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-.vhero-footprint-head p,
-.vhero-footprint-head span { margin: 0; font-family: var(--vp-mono); }
-.vhero-footprint-head p { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: #d9fff2; }
-.vhero-footprint-head span { font-size: 10px; color: rgba(217, 255, 242, 0.42); }
-
-.vhero-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0;
-  border-block: 1px solid rgba(217, 255, 242, 0.1);
-}
-.vhero-metric { min-width: 0; padding: 14px 16px 14px 0; }
-.vhero-metric + .vhero-metric { padding-left: 16px; border-left: 1px solid rgba(217, 255, 242, 0.1); }
-.vhero-metric dt {
-  margin: 0 0 7px;
-  font: 700 9px/1 var(--vp-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: rgba(217, 255, 242, 0.46);
-}
-.vhero-metric dd {
-  margin: 0;
-  font: 750 22px/1.05 var(--vp-mono);
-  color: #f2fffb;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.vhero-metric:first-child dd { color: var(--vhero-accent); }
-.vhero-metric p { margin: 7px 0 0; font: 500 10px/1.4 var(--vp-mono); color: rgba(217, 255, 242, 0.46); }
-
 /* disciplines — the FULL set, never collapsed to "generalist" */
-.vhero-disciplines { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 0; padding: 0; list-style: none; }
-.vhero-discipline {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 11px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--vd) 32%, transparent);
-  background: color-mix(in srgb, var(--vd) 9%, transparent);
-  font: 600 11.5px/1 var(--vp-mono);
-  color: #e6fff7;
-}
-.vhero-discipline i { width: 6px; height: 6px; border-radius: 999px; background: var(--vd); box-shadow: 0 0 8px color-mix(in srgb, var(--vd) 70%, transparent); }
-.vhero-discipline b { font-weight: 500; color: rgba(217, 255, 242, 0.45); font-variant-numeric: tabular-nums; }
 
 /* --- CTAs (shared base with the C0VIBE band buttons) --- */
-.vhero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; }
-.vhero-cta,
+
 .vjoin-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 11px 17px;
   border-radius: 8px;
-  border: 1px solid rgba(217, 255, 242, 0.16);
-  background: rgba(217, 255, 242, 0.04);
-  color: #d9fff2;
+  border: 1px solid rgba(var(--vu-ink-rgb), calc(0.16 * var(--vu-ink-gain)));
+  background: rgba(var(--vu-ink-rgb), calc(0.04 * var(--vu-ink-gain)));
+  color: rgb(var(--vu-ink-rgb));
   font: 600 12.5px/1 var(--vp-mono);
   text-decoration: none;
   transition: transform 160ms cubic-bezier(0.32, 0.72, 0, 1), background 160ms ease, border-color 160ms ease;
 }
-.vhero-cta:hover,
 .vjoin-btn:hover {
   transform: translateY(-1px);
-  background: rgba(217, 255, 242, 0.08);
-  border-color: rgba(217, 255, 242, 0.3);
+  background: rgba(var(--vu-ink-rgb), calc(0.08 * var(--vu-ink-gain)));
+  border-color: rgba(var(--vu-ink-rgb), calc(0.3 * var(--vu-ink-gain)));
 }
-.vhero-cta--primary,
-.vjoin-btn--primary {
-  border-color: transparent;
-  background: #2ee8d6;
-  color: #04110f;
-  font-weight: 700;
-  box-shadow: 0 0 30px -10px rgba(46, 232, 214, 0.8);
-}
-.vhero-cta--primary:hover,
-.vjoin-btn--primary:hover {
-  background: #4bf1e1;
-  border-color: transparent;
-}
-.vhero-cta i,
+
 .vjoin-btn i { font-style: normal; opacity: 0.7; }
 
 /* ---------------------------- profile evidence ---------------------------- */
 
-.vhero-evidence {
-  padding: clamp(18px, 2.4vw, 28px);
-  border: 1px solid rgba(46, 232, 214, 0.14);
-  border-radius: 8px;
-  background: #0c1318;
-}
-.vhero-evidence-head {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 16px;
-}
-.vhero-evidence-head p,
-.vhero-evidence-head h2,
-.vhero-evidence-head > span { margin: 0; }
-.vhero-evidence-head p { margin-bottom: 7px; font: 700 9px/1 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--vhero-accent); }
-.vhero-evidence-head h2 { font: 650 1.15rem/1.2 var(--font-display), ui-sans-serif, system-ui, sans-serif; letter-spacing: 0; color: #effbf7; }
-.vhero-evidence-head > span { font: 500 10px/1.4 var(--vp-mono); color: rgba(217, 255, 242, 0.42); text-align: right; }
-.vhero-evidence > .vhero-disciplines { margin: 0 0 16px; }
-.vhero-evidence-grid { display: grid; grid-template-columns: minmax(250px, 0.72fr) minmax(0, 1.28fr); gap: 18px; align-items: start; }
-.vhero-evidence-stack { min-width: 0; }
-
 /* --- viber-state rail (C0VIBE's hero-meta, terminal-ised) --- */
-.vhero-state {
-  align-self: start;
-  padding: 13px 14px 11px;
-  border: 1px solid rgba(217, 255, 242, 0.1);
-  border-radius: 10px;
-  background: rgba(4, 6, 7, 0.5);
-}
-.vhero-state-head {
-  margin: 0 0 11px;
-  font: 700 9.5px/1 var(--vp-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
-  color: rgba(217, 255, 242, 0.4);
-}
-.vhero-state-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1px;
-  margin: 0;
-  background: rgba(217, 255, 242, 0.08);
-  border: 1px solid rgba(217, 255, 242, 0.08);
-  border-radius: 8px;
-  overflow: hidden;
-}
-.vhero-state-cell { padding: 9px 10px; background: #0b1216; }
-.vhero-state-cell dt {
-  font: 500 9px/1 var(--vp-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: rgba(217, 255, 242, 0.38);
-}
-.vhero-state-cell dd {
-  margin: 6px 0 0;
-  font: 700 13px/1.15 var(--vp-mono);
-  color: #d9fff2;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.vhero-state-foot { margin: 12px 0 0; font: 500 10px/1.5 var(--vp-mono); color: rgba(217, 255, 242, 0.35); }
-.vhero-signal-note {
-  display: block;
-  margin-top: 6px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(217, 255, 242, 0.08);
-  font: 500 10px/1.5 var(--vp-mono);
-  color: rgba(217, 255, 242, 0.42);
-  cursor: help;
-}
-.vhero-signal-note b { color: var(--vhero-accent); font-weight: 700; }
 
 /* --- top 5 models by spend (fixes the "haiku is my top model" bug — ranked by money) --- */
-.vhero-topmodels {
-  margin: 12px 0 0;
-  padding: 11px 12px;
-  border: 1px solid rgba(217, 255, 242, 0.1);
-  border-radius: 8px;
-  background: rgba(4, 6, 7, 0.4);
-}
-.vhero-topmodels-head {
-  margin: 0 0 8px;
-  font: 700 9px/1 var(--vp-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: rgba(217, 255, 242, 0.4);
-}
-.vhero-topmodels-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
-.vhero-topmodels-list li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-}
-.vhero-topmodels-rank {
-  width: 15px; height: 15px; flex: none;
-  display: grid; place-items: center;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--vhero-accent) 16%, transparent);
-  font: 700 9px/1 var(--vp-mono);
-  color: var(--vhero-accent);
-}
-.vhero-topmodels-name {
-  font: 500 11.5px/1.2 var(--vp-mono); color: #d9fff2;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.vhero-topmodels-spend { font: 600 11px/1 var(--vp-mono); color: rgba(217, 255, 242, 0.55); font-variant-numeric: tabular-nums; }
 
 /* ---- sources: big logo tiles, brand name on hover ---- */
-.vhero-sources { min-width: 0; padding: 13px 14px; border: 1px solid rgba(217, 255, 242, 0.1); border-radius: 8px; background: rgba(4, 6, 7, 0.36); }
-.vhero-sources-head {
-  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
-  margin: 0 0 12px;
-  font: 700 11px/1 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.14em; color: rgba(217, 255, 242, 0.72);
-}
-.vhero-sources-head span {
-  font-weight: 500; letter-spacing: 0.04em; text-transform: none; color: rgba(217, 255, 242, 0.36);
-}
-.vhero-source-row { display: flex; flex-wrap: wrap; gap: 10px; }
-.vhero-source {
-  position: relative;
-  display: grid; place-items: center;
-  width: 60px; height: 60px;
-  border-radius: 12px;
-  border: 1px solid rgba(217, 255, 242, 0.1);
-  background: rgba(217, 255, 242, 0.03);
-  transition: transform 150ms cubic-bezier(0.32, 0.72, 0, 1), border-color 150ms ease, background 150ms ease;
-  cursor: default;
-}
-.vhero-source:hover,
-.vhero-source:focus-visible {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--vhero-accent) 55%, transparent);
-  background: rgba(217, 255, 242, 0.06);
-  outline: none;
-}
-.vhero-source-logo { width: 40px; height: 40px; object-fit: contain; }
-.vhero-source-glyph {
-  display: grid; place-items: center;
-  width: 40px; height: 40px; border-radius: 9px;
-  font: 800 18px/1 var(--vp-mono);
-}
+
 /* the brand name floats up on hover / focus */
-.vhero-source-name {
-  position: absolute;
-  bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%) translateY(4px);
-  padding: 5px 9px; border-radius: 6px;
-  border: 1px solid rgba(46, 232, 214, 0.28);
-  background: #0a1216;
-  font: 600 11px/1 var(--vp-mono); font-style: normal; white-space: nowrap; color: #eafff8;
-  opacity: 0; pointer-events: none;
-  transition: opacity 140ms ease, transform 140ms ease;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  z-index: 3;
-}
-.vhero-source:hover .vhero-source-name,
-.vhero-source:focus .vhero-source-name,
-.vhero-source:focus-visible .vhero-source-name { opacity: 1; transform: translateX(-50%) translateY(0); }
 
 /* ---- bio bar (below the sources) ---- */
-.vhero-biobar { padding: 14px 0 0; }
-.vhero-userbio { margin: 0; max-width: 76ch; font: 400 14px/1.65 var(--vp-mono); color: rgba(217, 255, 242, 0.78); }
-.vhero-addbio {
-  display: inline-flex; align-items: center; gap: 9px; flex-wrap: wrap;
-  margin: 0; padding: 10px 13px;
-  border: 1px dashed rgba(217, 255, 242, 0.2); border-radius: 9px;
-  font: 500 12px/1.4 var(--vp-mono); color: rgba(217, 255, 242, 0.5);
-}
-.vhero-addbio i {
-  display: grid; place-items: center; width: 17px; height: 17px; flex: none;
-  border-radius: 5px; background: color-mix(in srgb, var(--vhero-accent) 18%, transparent);
-  color: var(--vhero-accent); font-style: normal; font-weight: 700;
-}
-.vhero-addbio code {
-  padding: 2px 6px; border-radius: 5px; background: rgba(4, 8, 11, 0.7);
-  color: #9fecff; font-size: 11.5px;
-}
 
-@media (max-width: 1000px) {
-  .vhero-evidence-grid { grid-template-columns: 1fr; }
-  .vhero-state-grid { grid-template-columns: repeat(4, 1fr); }
-}
 @media (max-width: 760px) {
   /* Keep the pre-login banner/avatar controls above the identity footer. At 200px the two
      controls occupied the same vertical band as the avatar and handle on narrow phones. */
-  .vhero-banner { min-height: 260px; padding: 20px; }
+  
   .vhero-avatar { width: 78px; }
   .vhero-avatar-mark { font-size: 30px; }
-  .vhero-name { font-size: 1.9rem; }
-  .vhero-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .vhero-metric:nth-child(3) { padding-left: 0; border-left: 0; border-top: 1px solid rgba(217, 255, 242, 0.1); }
-  .vhero-metric:nth-child(4) { border-top: 1px solid rgba(217, 255, 242, 0.1); }
-  .vhero-footprint-head,
-  .vhero-evidence-head { align-items: start; flex-direction: column; gap: 7px; }
-  .vhero-evidence-head > span { text-align: left; }
-}
-@media (max-width: 620px) {
-  .vhero-banner-foot { align-items: flex-start; gap: 14px; }
-  .vhero-state-grid { grid-template-columns: 1fr 1fr; }
-  .vhero-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .vhero-actions .vhero-cta {
-    min-width: 0;
-    padding: 10px 8px;
-    justify-content: center;
-    font-size: 10.5px;
-    white-space: nowrap;
-  }
-  .vhero-source { width: 52px; height: 52px; }
-  .vhero-source-logo, .vhero-source-glyph { width: 34px; height: 34px; }
+  
+  
+  
+  
+  
+  
 }
 
 /* ------------------------------ C0VIBE band ------------------------------- */
@@ -563,22 +185,22 @@
 .vjoin-lane { padding: clamp(18px, 2.2vw, 26px); min-width: 0; }
 .vjoin-lane--claim {
   position: relative;
-  border-right: 1px solid rgba(46, 232, 214, 0.14);
-  background: radial-gradient(80% 130% at 0% 0%, rgba(46, 232, 214, 0.07), transparent 62%);
+  border-right: 1px solid rgba(var(--vu-accent-rgb), 0.14);
+  background: radial-gradient(80% 130% at 0% 0%, rgba(var(--vu-accent-rgb), 0.07), transparent 62%);
 }
 .vjoin-eyebrow {
   margin: 0 0 9px;
   font: 700 9.5px/1 var(--vp-mono);
   text-transform: uppercase;
   letter-spacing: 0.2em;
-  color: #2ee8d6;
+  color: var(--vu-accent);
 }
-.vjoin-lane--track .vjoin-eyebrow { color: rgba(217, 255, 242, 0.4); }
+.vjoin-lane--track .vjoin-eyebrow { color: rgba(var(--vu-ink-rgb), calc(0.4 * var(--vu-ink-gain))); }
 .vjoin-title {
   margin: 0;
   font: 700 clamp(1.1rem, 1.9vw, 1.5rem) / 1.2 var(--vp-mono);
   letter-spacing: -0.02em;
-  color: #eafff8;
+  color: var(--vu-bright);
   overflow-wrap: anywhere;
 }
 .vjoin-title--sm { font-size: clamp(1rem, 1.5vw, 1.2rem); }
@@ -586,7 +208,7 @@
   margin: 11px 0 0;
   max-width: 54ch;
   font: 400 13px/1.65 var(--vp-mono);
-  color: rgba(217, 255, 242, 0.62);
+  color: rgba(var(--vu-ink-rgb), calc(0.62 * var(--vu-ink-gain)));
 }
 .vjoin-points { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 14px 0 0; padding: 0; list-style: none; }
 .vjoin-points li {
@@ -594,20 +216,18 @@
   align-items: center;
   gap: 7px;
   font: 500 11.5px/1 var(--vp-mono);
-  color: rgba(217, 255, 242, 0.62);
+  color: rgba(var(--vu-ink-rgb), calc(0.62 * var(--vu-ink-gain)));
 }
 .vjoin-points i { width: 5px; height: 5px; border-radius: 999px; background: #36e39b; box-shadow: 0 0 7px rgba(54, 227, 155, 0.7); }
 .vjoin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 0; }
 
 @media (max-width: 860px) {
   .vjoin { grid-template-columns: 1fr; }
-  .vjoin-lane--claim { border-right: 0; border-bottom: 1px solid rgba(46, 232, 214, 0.14); }
+  .vjoin-lane--claim { border-right: 0; border-bottom: 1px solid rgba(var(--vu-accent-rgb), 0.14); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .vhero-avatar-ring { animation: none; }
-  .vhero-cta,
   .vjoin-btn { transition: none; }
-  .vhero-cta:hover,
   .vjoin-btn:hover { transform: none; }
 }

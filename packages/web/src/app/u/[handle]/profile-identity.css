@@ -7,38 +7,38 @@
 .vident-mast {
   display: flex; align-items: stretch; justify-content: space-between; gap: 20px;
   padding: 26px 28px 22px;
-  border-bottom: 2px solid rgba(217, 255, 242, 0.14);
+  border-bottom: 2px solid rgba(var(--vu-ink-rgb), calc(0.14 * var(--vu-ink-gain)));
 }
 .vident-mast-left { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .vident-eyebrow {
   font: 800 10px/1 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.3em;
-  color: rgba(46, 232, 214, 0.75);
+  color: rgba(var(--vu-accent-rgb), 0.75);
 }
 .vident-archetype {
   margin: 0;
   font: 800 clamp(2rem, 5.2vw, 3.6rem) / 0.95 var(--vp-mono);
-  text-transform: uppercase; letter-spacing: -0.02em; color: #eafff8;
+  text-transform: uppercase; letter-spacing: -0.02em; color: var(--vu-bright);
   overflow-wrap: anywhere;
 }
-.vident-blurb { margin: 2px 0 0; font: 500 13px/1.5 var(--vp-mono); color: rgba(217, 255, 242, 0.58); max-width: 60ch; }
+.vident-blurb { margin: 2px 0 0; font: 500 13px/1.5 var(--vp-mono); color: rgba(var(--vu-ink-rgb), calc(0.58 * var(--vu-ink-gain))); max-width: 60ch; }
 
 .vident-mast-count {
   flex: none; display: flex; align-items: center; gap: 12px;
-  padding-left: 22px; border-left: 2px solid rgba(217, 255, 242, 0.14);
+  padding-left: 22px; border-left: 2px solid rgba(var(--vu-ink-rgb), calc(0.14 * var(--vu-ink-gain)));
 }
 .vident-mast-count b {
-  font: 800 clamp(2.6rem, 5vw, 4rem) / 0.9 var(--vp-mono); color: #2ee8d6;
+  font: 800 clamp(2.6rem, 5vw, 4rem) / 0.9 var(--vp-mono); color: var(--vu-accent);
   font-variant-numeric: tabular-nums;
 }
 .vident-mast-count span {
   font: 700 10px/1.5 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.16em;
-  color: rgba(217, 255, 242, 0.5);
+  color: rgba(var(--vu-ink-rgb), calc(0.5 * var(--vu-ink-gain)));
 }
 
 /* ---- trait pies band — the first-sight specialization read ---- */
 .vident-traits {
   padding: 22px 28px 6px;
-  border-bottom: 2px solid rgba(217, 255, 242, 0.14);
+  border-bottom: 2px solid rgba(var(--vu-ink-rgb), calc(0.14 * var(--vu-ink-gain)));
 }
 .vident-traits .vinfo-pies { border-bottom: 0; padding-bottom: 16px; }
 
@@ -48,20 +48,20 @@
 .vident-badges--band .vident-badge-wall { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .vident-badges-head {
   font: 800 10px/1.4 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.2em;
-  color: rgba(217, 255, 242, 0.45); margin: 0 0 16px;
+  color: rgba(var(--vu-ink-rgb), calc(0.45 * var(--vu-ink-gain))); margin: 0 0 16px;
 }
 .vident-badge-wall {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px; align-content: start; flex: 1;
 }
 .vident-badge {
-  --badge-c: #2ee8d6;
+  --badge-c: var(--vu-accent);
   position: relative; display: flex; flex-direction: column; gap: 10px;
   padding: 16px 16px 14px;
   border: 2px solid color-mix(in srgb, var(--badge-c) 55%, transparent);
   background:
     linear-gradient(color-mix(in srgb, var(--badge-c) 6%, transparent), transparent 65%),
-    #0a1014;
+    var(--vu-plate-3);
 }
 /* hard corner notch — the stamp read, no rounded softness anywhere */
 .vident-badge::after {
@@ -74,21 +74,21 @@
 .vident-badge-sigil svg { width: 100%; height: 100%; display: block; }
 .vident-badge-title {
   font: 800 15px/1.15 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.02em;
-  color: var(--badge-c);
+  color: color-mix(in srgb, var(--badge-c) var(--vu-ax-keep), var(--vu-ax-mix));
 }
-.vident-badge-crit { font: 500 10.5px/1.5 var(--vp-mono); color: rgba(217, 255, 242, 0.52); }
+.vident-badge-crit { font: 500 10.5px/1.5 var(--vp-mono); color: rgba(var(--vu-ink-rgb), calc(0.52 * var(--vu-ink-gain))); }
 
 /* the crest — full-ramp border, earned by stacking archetypes */
 .vident-badge--crest {
   border-color: transparent;
   background:
-    linear-gradient(#0a1014, #0a1014) padding-box,
+    linear-gradient(var(--vu-plate-3), var(--vu-plate-3)) padding-box,
     linear-gradient(135deg, #2ee8d6, #ea7317, #ffc64d, #9f7cff) border-box;
 }
 .vident-badge--crest::after {
   background: linear-gradient(135deg, #2ee8d6, #ea7317);
 }
-.vident-badge--crest .vident-badge-title { color: #eafff8; }
+.vident-badge--crest .vident-badge-title { color: var(--vu-bright); }
 
 /* ---- responsive ---- */
 @media (max-width: 680px) {
@@ -97,7 +97,7 @@
 }
 
 /* ---- trait levels — the ten-medal ladder (C0VIBE achievement language, static by design) ---- */
-.vident-levels { padding: 0 28px 28px; border-top: 2px solid rgba(217, 255, 242, 0.14); }
+.vident-levels { padding: 0 28px 28px; border-top: 2px solid rgba(var(--vu-ink-rgb), calc(0.14 * var(--vu-ink-gain))); }
 .vident-levels .vident-badges-head { display: block; margin: 20px 0 14px; }
 .vident-level-row {
   /* spread the medals across the panel's full width, slightly larger (user ask 2026-07-19) */
@@ -113,17 +113,17 @@
 .vident-level img { width: 90px; height: 90px; display: block; }
 .vident-level[data-locked="true"] img { filter: grayscale(1) brightness(0.55); opacity: 0.6; }
 .vident-level strong {
-  font: 800 13px/1 var(--vp-mono); letter-spacing: 0.06em; color: #eafff8;
+  font: 800 13px/1 var(--vp-mono); letter-spacing: 0.06em; color: var(--vu-bright);
   font-variant-numeric: tabular-nums;
 }
-.vident-level[data-locked="true"] strong { color: rgba(217, 255, 242, 0.4); }
+.vident-level[data-locked="true"] strong { color: rgba(var(--vu-ink-rgb), calc(0.4 * var(--vu-ink-gain))); }
 .vident-level span {
   font: 700 8.5px/1.2 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.1em;
-  color: rgba(217, 255, 242, 0.5); text-align: center;
+  color: rgba(var(--vu-ink-rgb), calc(0.5 * var(--vu-ink-gain))); text-align: center;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
 }
 .vident-level-track {
-  width: 100%; height: 4px; background: rgba(217, 255, 242, 0.1); display: block;
+  width: 100%; height: 4px; background: rgba(var(--vu-ink-rgb), calc(0.1 * var(--vu-ink-gain))); display: block;
 }
 .vident-level-track b { display: block; height: 100%; background: #f28c33; }
 @media (max-width: 700px) {

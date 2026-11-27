@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 
@@ -8,7 +8,7 @@ const panels = readFileSync("packages/web/src/app/u/[handle]/panels.tsx", "utf8"
 const chart = readFileSync("packages/web/src/app/u/[handle]/profile-chart.tsx", "utf8");
 const styles = readFileSync("packages/web/src/app/u/[handle]/profile.css", "utf8");
 const readoutStyles = readFileSync("packages/web/src/app/u/[handle]/profile-readout.css", "utf8");
-const hero = readFileSync("packages/web/src/app/u/[handle]/profile-hero.tsx", "utf8");
+const heroCustom = readFileSync("packages/web/src/app/u/[handle]/profile-hero-custom.tsx", "utf8");
 // The top band (2026-11-27): identity, the Vibe Hexagon and the headline numbers in one band.
 const top = readFileSync("packages/web/src/app/u/[handle]/profile-top.tsx", "utf8");
 const topStyles = readFileSync("packages/web/src/app/u/[handle]/profile-top.css", "utf8");
@@ -150,14 +150,13 @@ test("public profile route reveals panels from deterministic signal depth", () =
   assert.doesNotMatch(page, /<main className="vprofile">/);
 });
 
-// The identity surface and the closing CTA moved out of panels.tsx into their own modules
-// (profile-hero.tsx / profile-cta.tsx) when the profile took on the C0LINK hero language.
-test("profile hero carries the identity surface, the full discipline set, and the C0VIBE doors", () => {
-  // The tall banner hero was replaced by the top band on founder order 2026-11-27 ("get the
-  // hexagon to the top area"). The locked identity pieces live on in it: starfield, square
-  // avatar with its ring and tier chip, the handle and the verified badge.
+// The identity surface lives in the top band (profile-top.tsx) and the closing doors in the join
+// band (profile-cta.tsx). The tall banner hero they replaced was removed on 2026-11-27.
+test("the top band carries the identity surface, and the C0VIBE doors live in the join band", () => {
   assert.match(page, /<ProfileTop/);
   assert.doesNotMatch(page, /<ProfileHero\b/);
+  // Kept from the banner hero so migrating to C0VIBE reads as the same profile: the starfield,
+  // the square avatar with its ring and tier chip, the handle and the verified badge.
   assert.match(top, /vhero-banner-art/);
   assert.match(top, /vhero-avatar-ring/);
   assert.match(top, /vhero-avatar-tier/);
@@ -165,42 +164,38 @@ test("profile hero carries the identity surface, the full discipline set, and th
   assert.match(top, /data-kind=\{identityVerified \? "verified" : "cli"\}/);
   assert.match(page, /const C0VIBE_JOIN_HREF = "https:\/\/c0vibe\.app"/);
   assert.match(page, /const C0VIBE_MIGRATE_HREF = "\/cli-login"/);
-  assert.match(hero, /export function ProfileHero/);
-  // Oriented to the C0VIBE profile header: a big banner with a large square avatar, so migrating
-  // to C0VIBE reads as the same profile.
-  assert.match(hero, /vhero-banner/);
-  assert.match(hero, /vhero-avatar/);
-  assert.match(hero, /vhero-name/);
   assert.match(page, /identityVerified=\{Boolean\(profile\.identityVerified\)\}/);
   assert.match(page, /identityProvider=\{profile\.identityProvider\}/);
-  assert.match(hero, /GitHub verified/);
-  assert.match(hero, /CLI handle only/);
-  assert.match(hero, /identity proof only, usage evidence remains separate/);
-  assert.match(hero, /role="img"/);
-  assert.match(heroStyles, /\.vhero-identity-proof\[data-state="cli"\]/);
-  assert.match(heroStyles, /background: #58a6ff/);
+  assert.match(top, /GitHub verified/);
+  assert.match(top, /CLI handle only/);
+  assert.match(top, /The identity is not verified; usage evidence is separate\./);
+  assert.match(top, /"\{tier\} signal"/);
   assert.match(heroStyles, /url\("\/brand\/c0vibe-starfield\.webp"\)/);  // the C0VIBE banner
   assert.match(heroStyles, /aspect-ratio: 1/);                            // the square avatar
-  assert.match(hero, /\{signalTier\} signal/);
-  // Every discipline gets a pill: an all-rounder is shown as the FULL set, never collapsed.
-  assert.match(hero, /disciplines\.map/);
-  assert.match(hero, /C0VIBE join\/migrate doors live ONLY in the band/);
   assert.match(cta, /Join C0VIBE/);
   assert.match(cta, /Powerup your VibeTools \(free\)/);
-  // The hero wash takes the viber's own discipline colour — a signal, not decoration.
-  assert.match(hero, /"--vhero-accent": accent/);
+  // The band's frame takes the viber's own discipline colour: a signal, not decoration.
+  assert.match(top, /"--vhero-accent": accent/);
   assert.match(heroStyles, /--vhero-accent/);
   assert.match(heroStyles, /@media \(prefers-reduced-motion: reduce\)/);
+});
+
+test("the banner hero is gone, and its stylesheet holds only what a live component renders", () => {
+  assert.equal(existsSync("packages/web/src/app/u/[handle]/profile-hero.tsx"), false);
+  for (const gone of ["vhero-metrics", "vhero-sources", "vhero-evidence", "vhero-topmodels", "vhero-name", "vhero-banner-foot", "vhero-state"]) {
+    assert.doesNotMatch(heroStyles, new RegExp(`\\.${gone}(?![\\w-])`), gone);
+  }
+  const live = top + heroCustom + cta;
+  const classes = new Set([...heroStyles.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\.(v(?:hero|join)[\w-]*)/g)].map((match) => match[1]));
+  assert.ok(classes.size >= 10, "the stylesheet still styles the band");
+  for (const name of classes) assert.ok(live.includes(name), `${name} is styled but nothing renders it`);
+  assert.ok(heroStyles.split("\n").length <= 260, "the pruned stylesheet stays small");
 });
 
 test("profile first read compresses lifetime scale and puts current evidence before the deep inventory", () => {
   assert.match(page, /notation: "compact"/);
   assert.match(page, /label: "Estimated operations"/);
   assert.match(page, /reconstructed from usage records/);
-  assert.match(hero, /Lifetime footprint/);
-  assert.match(hero, /current 30-day read follows/);
-  assert.match(hero, /export function ProfileHeroEvidence/);
-  assert.match(hero, /What sits behind this profile/);
   // One band on top, then the deck. The 30-day readout is a cost read, registered for the
   // Activity tab only when the owner shares cost.
   assert.match(page, /if \(showCost\) \{[\s\S]*<ProfileReadout[\s\S]*<ProfileTop[\s\S]*<ProfileDeck tabs=\{tabs\}/);
@@ -216,10 +211,6 @@ test("profile first read compresses lifetime scale and puts current evidence bef
   const runtimeSource = readFileSync("packages/web/src/app/u/[handle]/profile-runtime.tsx", "utf8");
   assert.match(runtimeSource, /getComputedTiming\(\)\.iterations !== Infinity\) continue;/);
   assert.doesNotMatch(topStyles, /animation-play-state: paused !important/);
-  assert.match(heroStyles, /\.vhero-banner \{[\s\S]*min-height: clamp\(420px, 62vh, 780px\)/);
-  assert.match(heroStyles, /\.vhero-metrics \{[\s\S]*repeat\(4/);
-  assert.match(heroStyles, /@media \(max-width: 760px\) \{[\s\S]*min-height: 260px/);
-  assert.match(heroStyles, /@media \(max-width: 620px\) \{[\s\S]*grid-template-columns: repeat\(2/);
 });
 
 test("profile headline counts days with operations, preserved spend, or credits", () => {
@@ -238,34 +229,21 @@ test("profile expands into a fixed-format 4K instrument without changing ordinar
   assert.doesNotMatch(largeDisplayStyles, /@media \(max-width:/);
 });
 
-test("vibe state ranks by spend, lists top 5 models, and explains the signal tier", () => {
+test("the top source and the model list rank by spend, and the signal tier is explained on the band", () => {
   // Op-count made cheap high-volume haiku read as top model and mis-ranked the top source; spend
   // is the honest headline and stays consistent with the money everywhere.
   assert.match(page, /const topSource = byUsd\[0\]/);
   assert.match(usefulData, /sort\(\(a, b\) => b\.usd - a\.usd \|\| b\.ops - a\.ops/);
   assert.match(usefulData, /rows\.slice\(0, 5\)/);
-  assert.match(hero, /top 5 models/);
-  assert.match(hero, /topModels\.map/);
-  // signal tier is explained inline (answers "what is signal surge")
-  assert.match(hero, /how deep your tracked profile is/);
-  assert.match(hero, /SIGNAL_TIERS/);
+  // the signal tier carries its explanation as the badge's hint (answers "what is signal surge")
+  assert.match(top, /title=\{signalHint\}/);
 });
 
-test("sources are a labelled big-logo row with the brand on hover, and a bio can be added", () => {
+test("every lane that proves a tool feeds the source list, and a bio shows when the viber set one", () => {
   // every lane that proves a tool was used feeds the list (tools ∪ providers ∪ agents), complete
   assert.match(usefulData, /if \(provider\.usd > 0 \|\| provider\.ops > 0\) bump/);
   assert.match(usefulData, /profile\.agents \?\? \[\]/);
-  assert.match(hero, /vhero-sources/);
-  assert.match(hero, /vhero-sources-head/);
-  assert.match(hero, />\s*Tracked sources\s*<span>/);
-  assert.match(hero, /function SourceTile/);
-  assert.match(hero, /vhero-source-name/);               // brand name revealed on hover
-  assert.match(heroStyles, /\.vhero-source:hover \.vhero-source-name/);
-  assert.match(heroStyles, /\.vhero-source:focus \.vhero-source-name/);
-  // bio: render the viber's own, else the "add a bio" affordance with the CLI command
-  assert.match(hero, /userBio \?/);
-  assert.match(hero, /Add a bio/);
-  assert.match(hero, /vibetracker profile --bio/);
+  assert.match(top, /\{bio \? <p className="vtop-bio">\{bio\}<\/p> : null\}/);
 });
 
 const tokensSrc = readFileSync("packages/web/src/app/u/[handle]/profile-tokens.tsx", "utf8");
@@ -446,7 +424,10 @@ test("real GitHub contributions render as their own labelled calendar, never mix
   assert.match(page, /<GitHubContributions/);
   assert.match(heat, /export function GitHubContributions/);
   // GitHub's own green ramp, and its own per-day levels — reads unmistakably as the git graph.
-  assert.match(heatStyles, /\.vheat--github \.vheat-l4 \{ background: #39d353/);
+  // GitHub's own ramp in both themes: the dark greens on dark, the light greens on paper.
+  assert.match(heatStyles, /\.vheat--github \{ --gh-1: #0e4429; --gh-2: #006d32; --gh-3: #26a641; --gh-4: #39d353;/);
+  assert.match(heatStyles, /\[data-vu-theme="light"\] \.vheat--github \{ --gh-1: #9be9a8; --gh-2: #40c463; --gh-3: #30a14e; --gh-4: #216e39;/);
+  assert.match(heatStyles, /\.vheat--github \.vheat-l4 \{ background: var\(--gh-4\)/);
   assert.match(heatStyles, /\.vheat \.vprofile-panel-sub[\s\S]*white-space: normal/);
   assert.match(heat, /activity evidence, not AI usage/);
   // Activity evidence never feeds spend/ops/score: the panel gets counts, not usd, and the
@@ -509,7 +490,8 @@ test("delta scope compares adjacent real usage windows without mixing trust sign
   assert.match(telemetry, /usage aggregates only/);
   assert.doesNotMatch(telemetry, /trustSignals|github|creator_activity/);
   assert.match(telemetryStyles, /\.vtelemetry-comb/);
-  assert.match(telemetryStyles, /--vt-current: #2ee8d6/);
+  assert.match(telemetryStyles, /--vt-current: var\(--vu-accent\)/);
+  assert.match(telemetryStyles, /\[data-vu-theme="light"\] \.vtelemetry \{[\s\S]*--vt-surface: #ffffff;/);
   assert.match(telemetryStyles, /--vt-previous: #ffc64d/);
   assert.match(telemetryStyles, /@media \(min-width: 2200px\)/);
   assert.match(telemetryStyles, /@media \(max-width: 640px\)/);

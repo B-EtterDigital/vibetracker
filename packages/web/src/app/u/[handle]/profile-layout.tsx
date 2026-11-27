@@ -16,10 +16,23 @@ import {
 } from "../../../lib/profile-visibility";
 import type { HexAxisId } from "../../../lib/vibe-hexagon";
 import type { DeckTab } from "./profile-deck";
-import type { HeroMetric } from "./profile-hero";
 import type { TopPulse } from "./profile-top";
 import { ProfilePanelGrid, type ProfilePanel } from "./profile-useful-data";
 import { VisibilityPill } from "./profile-visibility-ui";
+
+// One headline number in the top band, and one row of the quick-state list it is built from.
+// (They came from the tall banner hero, which the top band replaced on 2026-11-27.)
+export interface HeroMetric {
+  label: string;
+  value: string;
+  note: string;
+  title?: string;
+}
+export interface HeroState {
+  label: string;
+  value: string;
+  title?: string;
+}
 
 export interface ProfileViewOptions {
   handle: string;

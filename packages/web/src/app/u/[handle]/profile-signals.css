@@ -10,90 +10,98 @@
 .vsignals-hero--slim { grid-template-columns: 1fr; }
 .vsignals-archetype { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .vsignals-arch-eyebrow {
-  font: 700 9.5px/1 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.2em; color: rgba(217, 255, 242, 0.42);
+  font: 700 9.5px/1 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.2em; color: rgba(var(--vu-ink-rgb), calc(0.42 * var(--vu-ink-gain)));
 }
 .vsignals-arch-label {
   font: 800 clamp(1.7rem, 3vw, 2.4rem) / 1.05 var(--vp-mono);
-  letter-spacing: -0.03em; color: #eafff8;
+  letter-spacing: -0.03em; color: var(--vu-bright);
 }
-.vsignals-arch-blurb { font: 400 13px/1.5 var(--vp-mono); color: rgba(217, 255, 242, 0.6); max-width: 46ch; }
+.vsignals-arch-blurb { font: 400 13px/1.5 var(--vp-mono); color: rgba(var(--vu-ink-rgb), calc(0.6 * var(--vu-ink-gain))); max-width: 46ch; }
 .vsignals-arch-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
 .vsignals-arch-tags li {
   padding: 5px 10px; border-radius: 999px;
-  border: 1px solid rgba(46, 232, 214, 0.3); background: rgba(46, 232, 214, 0.08);
-  font: 600 11px/1 var(--vp-mono); color: #9ff4e8;
+  border: 1px solid rgba(var(--vu-accent-rgb), 0.3); background: rgba(var(--vu-accent-rgb), 0.08);
+  font: 600 11px/1 var(--vp-mono); color: var(--vu-accent-soft);
 }
 
 /* cost reframed — deliberately quieter than the archetype, in a boxed "reference" treatment */
 .vsignals-cost {
   display: flex; flex-direction: column; gap: 5px; justify-content: center;
   padding: 14px 16px; border-radius: 0;
-  border: 2px dashed rgba(217, 255, 242, 0.2); background: rgba(4, 6, 7, 0.4);
+  border: 2px dashed rgba(var(--vu-ink-rgb), calc(0.2 * var(--vu-ink-gain))); background: rgba(var(--vu-shade-rgb), 0.4);
 }
 .vsignals-cost-eyebrow {
-  font: 700 9px/1 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.16em; color: rgba(217, 255, 242, 0.4);
+  font: 700 9px/1 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.16em; color: rgba(var(--vu-ink-rgb), calc(0.4 * var(--vu-ink-gain)));
 }
-.vsignals-cost-value { font: 700 clamp(1.3rem, 2.3vw, 1.9rem) / 1 var(--vp-mono); color: rgba(217, 255, 242, 0.82); font-variant-numeric: tabular-nums; }
-.vsignals-cost-note { font: 400 10.5px/1.45 var(--vp-mono); color: rgba(217, 255, 242, 0.42); }
+.vsignals-cost-value { font: 700 clamp(1.3rem, 2.3vw, 1.9rem) / 1 var(--vp-mono); color: rgba(var(--vu-ink-rgb), calc(0.82 * var(--vu-ink-gain))); font-variant-numeric: tabular-nums; }
+.vsignals-cost-note { font: 400 10.5px/1.45 var(--vp-mono); color: rgba(var(--vu-ink-rgb), calc(0.42 * var(--vu-ink-gain))); }
 
 /* measured skill reads */
+/* The 2px rules between cells are painted by each cell into the gap on its right and below it.
+   An unfilled place in the last row therefore shows an empty cell, not a block of rule colour
+   (it did while the rules were the grid's own background). The rule is an opaque mix so the
+   three strips a cell paints do not darken where they meet. */
 .vsignals-grid {
+  --vsignals-rule: color-mix(in srgb, rgb(var(--vu-ink-rgb)) calc(12% * var(--vu-ink-gain)), var(--vu-plate));
   display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 2px;
-  margin: 18px 0 0; border: 2px solid rgba(217, 255, 242, 0.12); border-radius: 0;
-  background: rgba(217, 255, 242, 0.12); overflow: hidden;
+  margin: 18px 0 0; border: 2px solid var(--vsignals-rule); border-radius: 0;
+  background: var(--vu-plate-2); overflow: hidden;
 }
 /* donut + text rows — the reference poster's %-circle list */
-.vsignals-read { display: flex; align-items: center; gap: 14px; padding: 14px 15px; background: #0b1216; min-width: 0; }
+.vsignals-read {
+  display: flex; align-items: center; gap: 14px; padding: 14px 15px; background: var(--vu-plate-2); min-width: 0;
+  box-shadow: 2px 0 0 var(--vsignals-rule), 0 2px 0 var(--vsignals-rule), 2px 2px 0 var(--vsignals-rule);
+}
 .vsignals-read-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.vsignals-read-label { font: 700 9.5px/1.3 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.1em; color: rgba(217, 255, 242, 0.45); }
-.vsignals-read-value { font: 800 17px/1 var(--vp-mono); color: #eafff8; font-variant-numeric: tabular-nums; }
-.vsignals-read-note { font: 400 10.5px/1.45 var(--vp-mono); color: rgba(217, 255, 242, 0.5); }
+.vsignals-read-label { font: 700 9.5px/1.3 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.1em; color: rgba(var(--vu-ink-rgb), calc(0.45 * var(--vu-ink-gain))); }
+.vsignals-read-value { font: 800 17px/1 var(--vp-mono); color: var(--vu-bright); font-variant-numeric: tabular-nums; }
+.vsignals-read-note { font: 400 10.5px/1.45 var(--vp-mono); color: rgba(var(--vu-ink-rgb), calc(0.5 * var(--vu-ink-gain))); }
 
 /* the honesty marker — a small dashed "est" tag on any reconstructed number */
 .vsignals-est {
   display: inline-flex; align-items: center;
   margin-left: 6px; padding: 1px 5px; border-radius: 4px;
-  border: 1px dashed rgba(255, 198, 77, 0.5); background: rgba(255, 198, 77, 0.08);
+  border: 1px dashed color-mix(in srgb, var(--vu-warn) 50%, transparent); background: color-mix(in srgb, var(--vu-warn) 8%, transparent);
   font: 700 8px/1.3 var(--vp-mono); font-style: normal; letter-spacing: 0.08em;
-  text-transform: uppercase; color: #ffc64d; cursor: help;
+  text-transform: uppercase; color: var(--vu-warn); cursor: help;
 }
 /* self-reported marker — a solid teal tag, distinct from the amber dashed "est" */
 .vsignals-self {
   display: inline-flex; align-items: center;
   margin-left: 6px; padding: 1px 5px; border-radius: 4px;
-  border: 1px solid rgba(46, 232, 214, 0.45); background: rgba(46, 232, 214, 0.12);
+  border: 1px solid rgba(var(--vu-accent-rgb), 0.45); background: rgba(var(--vu-accent-rgb), 0.12);
   font: 700 8px/1.3 var(--vp-mono); font-style: normal; letter-spacing: 0.08em;
-  text-transform: uppercase; color: #6ff0e2; cursor: help;
+  text-transform: uppercase; color: var(--vu-accent-soft); cursor: help;
 }
 
 .vsignals-legend {
-  margin: 16px 0 0; padding: 12px 0 0; border-top: 1px solid rgba(217, 255, 242, 0.08);
+  margin: 16px 0 0; padding: 12px 0 0; border-top: 1px solid rgba(var(--vu-ink-rgb), calc(0.08 * var(--vu-ink-gain)));
 }
 .vsignals-legend p {
   display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
   margin: 0 0 5px;
-  font: 400 10.5px/1.55 var(--vp-mono); color: rgba(217, 255, 242, 0.42);
+  font: 400 10.5px/1.55 var(--vp-mono); color: rgba(var(--vu-ink-rgb), calc(0.42 * var(--vu-ink-gain)));
 }
 .vsignals-legend p:last-child { margin-bottom: 0; }
-.vsignals-legend-measured { color: rgba(217, 255, 242, 0.34) !important; }
+.vsignals-legend-measured { color: rgba(var(--vu-ink-rgb), calc(0.34 * var(--vu-ink-gain))) !important; }
 .vsignals-legend .vsignals-est,
 .vsignals-legend .vsignals-self { margin-left: 0; flex: none; }
 
 /* subscription footprint */
 .vsignals-footprint {
   margin: 16px 0 0; padding: 14px; border-radius: 10px;
-  border: 1px solid rgba(46, 232, 214, 0.16);
-  background: radial-gradient(80% 130% at 0% 0%, rgba(46, 232, 214, 0.07), transparent 62%);
+  border: 1px solid rgba(var(--vu-accent-rgb), 0.16);
+  background: radial-gradient(80% 130% at 0% 0%, rgba(var(--vu-accent-rgb), 0.07), transparent 62%);
 }
-.vsignals-footprint-head { font: 700 9.5px/1 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.14em; color: rgba(217, 255, 242, 0.5); }
+.vsignals-footprint-head { font: 700 9.5px/1 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.14em; color: rgba(var(--vu-ink-rgb), calc(0.5 * var(--vu-ink-gain))); }
 .vsignals-footprint-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0 8px; }
 .vsignals-footprint-item {
   display: inline-flex; align-items: center; gap: 7px;
-  font: 500 15px/1 var(--vp-mono); color: #d9fff2;
+  font: 500 15px/1 var(--vp-mono); color: rgb(var(--vu-ink-rgb));
 }
-.vsignals-footprint-item b { font-weight: 800; color: #2ee8d6; }
-.vsignals-footprint-item i { font-style: normal; color: rgba(217, 255, 242, 0.35); margin-right: 5px; }
-.vsignals-footprint-note { font: 400 10px/1.4 var(--vp-mono); color: rgba(217, 255, 242, 0.38); }
+.vsignals-footprint-item b { font-weight: 800; color: var(--vu-accent); }
+.vsignals-footprint-item i { font-style: normal; color: rgba(var(--vu-ink-rgb), calc(0.35 * var(--vu-ink-gain))); margin-right: 5px; }
+.vsignals-footprint-note { font: 400 10px/1.4 var(--vp-mono); color: rgba(var(--vu-ink-rgb), calc(0.38 * var(--vu-ink-gain))); }
 
 @media (max-width: 720px) {
   .vsignals-hero { grid-template-columns: 1fr; }

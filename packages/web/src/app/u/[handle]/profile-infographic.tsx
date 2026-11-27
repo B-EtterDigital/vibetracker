@@ -42,7 +42,7 @@ function SharePie({ pct, color, size = 72 }: { pct: number; color: string; size?
   const sweep = Math.min(359.9, Math.max(12, (pct / 100) * 360));
   return (
     <svg viewBox={`0 0 ${size} ${size}`} className="vinfo-pie" aria-hidden="true">
-      <circle cx={c} cy={c} r={r} fill="rgba(217,255,242,0.1)" />
+      <circle cx={c} cy={c} r={r} fill="rgba(var(--vu-ink-rgb), calc(0.1 * var(--vu-ink-gain)))" />
       {sweep >= 359.8
         ? <circle cx={c} cy={c} r={r} fill={color} />
         : <path d={pieSlicePath(c, c, r, -90, -90 + sweep)} fill={color} />}
@@ -101,7 +101,12 @@ export interface SpiralItem { label: string; pct: string; color?: string }
 // no elbows, no crossings.
 // The dark navy coil keeps its weight as a shape, but navy TEXT and leader marks are unreadable
 // on the dark surface — those switch to a readable royal-blue ink.
-const readableInk = (color: string) => (color === "#1d4e89" ? "#7da4f0" : color);
+// A series colour used as text or as a thin lead line. On dark the hue is kept (the navy is
+// too dark there and switches to a royal blue); on paper every hue is mixed toward ink so the
+// label stays readable. --vu-ax-keep is 100% on dark, so dark is unchanged.
+const readableInk = (color: string) => (color === "#1d4e89"
+  ? "color-mix(in srgb, #7da4f0 var(--vu-ax-keep), #16345c)"
+  : `color-mix(in srgb, ${color} var(--vu-ax-keep), var(--vu-ax-mix))`);
 
 // Up to TEN coils (user order): the outer radius stays fixed and the coil pitch tightens as the
 // tool count grows; type steps down with the pitch, and the leader dots cascade diagonally —
@@ -193,7 +198,7 @@ export function StackColumns({ months, ariaLabel }: { months: StackMonth[]; aria
               <title>{`${month.label} carried ${month.sharePct >= 1 ? Math.round(month.sharePct) : "under 1"}% of the whole window's spend (${fmtUsd(total)}).`}</title>
               {month.sharePct >= 1 ? `${Math.round(month.sharePct)}%` : "<1%"}
             </text>
-            <rect x={x} y={plotTop} width={barW} height={Math.max(plotBottom - plotTop - fullH, 0)} fill="rgba(217,255,242,0.09)">
+            <rect x={x} y={plotTop} width={barW} height={Math.max(plotBottom - plotTop - fullH, 0)} fill="rgba(var(--vu-ink-rgb), calc(0.09 * var(--vu-ink-gain)))">
               <title>{`Headroom — ${month.label} spent less than the window's biggest month. The bars share one scale, so heights compare honestly.`}</title>
             </rect>
             {month.segments.map((seg) => {
@@ -201,17 +206,17 @@ export function StackColumns({ months, ariaLabel }: { months: StackMonth[]; aria
               y -= h;
               const share = total > 0 ? Math.round((seg.value / total) * 100) : 0;
               return (
-                <rect className="vinfo-seg" key={seg.id} x={x} y={y} width={barW} height={Math.max(h, 0)} fill={seg.color} stroke="#0d1419" strokeWidth="2">
+                <rect className="vinfo-seg" key={seg.id} x={x} y={y} width={barW} height={Math.max(h, 0)} fill={seg.color} stroke="var(--vu-plate)" strokeWidth="2">
                   <title>{`${month.label} · ${seg.label} — ${fmtUsd(seg.value)} (${share >= 1 ? share : "<1"}% of ${month.label}). Colour = source, same colour in every bar.`}</title>
                 </rect>
               );
             })}
-            <circle cx={x + barW / 2} cy={plotBottom + 30} r="5" fill="rgba(217,255,242,0.45)" />
+            <circle cx={x + barW / 2} cy={plotBottom + 30} r="5" fill="rgba(var(--vu-ink-rgb), calc(0.45 * var(--vu-ink-gain)))" />
             <text x={x + barW / 2} y={plotBottom + 60} textAnchor="middle" className="vinfo-stack-month">{month.label}</text>
           </g>
         );
       })}
-      <line x1="16" y1={plotBottom + 30} x2={W - 2} y2={plotBottom + 30} stroke="rgba(217,255,242,0.3)" strokeWidth="2" strokeDasharray="1 7" strokeLinecap="round" />
+      <line x1="16" y1={plotBottom + 30} x2={W - 2} y2={plotBottom + 30} stroke="rgba(var(--vu-ink-rgb), calc(0.3 * var(--vu-ink-gain)))" strokeWidth="2" strokeDasharray="1 7" strokeLinecap="round" />
     </svg>
   );
 }
@@ -230,9 +235,9 @@ export function Donut({ pct, center, color, size = 58 }: { pct: number | null; c
   })();
   return (
     <svg viewBox={`0 0 ${size} ${size}`} className="vinfo-donut" aria-hidden="true">
-      <circle cx={c} cy={c} r={r} fill="none" stroke="rgba(217,255,242,0.12)" strokeWidth="4" />
+      <circle cx={c} cy={c} r={r} fill="none" stroke="rgba(var(--vu-ink-rgb), calc(0.12 * var(--vu-ink-gain)))" strokeWidth="4" />
       {path ? <path className="vinfo-donut-arc" pathLength={1} d={path} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" /> : null}
-      <text x={c} y={c + 1} textAnchor="middle" dominantBaseline="middle" className="vinfo-donut-center" fill={color}>{center}</text>
+      <text x={c} y={c + 1} textAnchor="middle" dominantBaseline="middle" className="vinfo-donut-center" fill={readableInk(color)}>{center}</text>
     </svg>
   );
 }

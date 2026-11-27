@@ -10,7 +10,7 @@
 }
 .vtoolbar-title {
   font: 800 clamp(1.3rem, 2.6vw, 2rem) / 1 var(--vp-mono);
-  text-transform: uppercase; letter-spacing: 0.04em; color: #f28c33;
+  text-transform: uppercase; letter-spacing: 0.04em; color: var(--vu-orange);
   margin-right: clamp(4px, 1vw, 14px);
 }
 .vtoolbar-item { display: inline-flex; animation: vinfo-pop calc(0.5s * var(--vspd, 1)) ease-out both; animation-delay: calc(var(--i, 0) * 55ms * var(--vspd, 1)); }
@@ -23,7 +23,7 @@
 .vtoolbar-item i {
   width: clamp(30px, 3.4vw, 42px); height: clamp(30px, 3.4vw, 42px);
   display: grid; place-items: center; font: 700 12px/1 var(--vp-mono); font-style: normal;
-  color: #040607; transition: transform 200ms ease;
+  color: var(--vu-on-accent); transition: transform 200ms ease;
 }
 .vtoolbar-item:hover i { transform: translateY(-3px) scale(1.06); }
 
@@ -51,19 +51,19 @@
 .vboard-story-title {
   margin: 0 0 10px;
   font: 800 clamp(1.3rem, 2.2vw, 1.8rem) / 1.1 var(--vp-mono);
-  text-transform: uppercase; letter-spacing: 0.1em; color: #eafff8;
+  text-transform: uppercase; letter-spacing: 0.1em; color: var(--vu-bright);
   opacity: 0; animation: vinfo-fade calc(0.5s * var(--vspd, 1)) ease-out both;
   animation-delay: calc(0.3s * var(--vspd, 1));
 }
 .vboard-bio p {
-  margin: 0 0 8px; font: 500 14px/1.7 var(--vp-mono); color: rgba(217, 255, 242, 0.66);
+  margin: 0 0 8px; font: 500 14px/1.7 var(--vp-mono); color: rgba(var(--vu-ink-rgb), calc(0.66 * var(--vu-ink-gain)));
   opacity: 0; animation: vinfo-fade calc(0.5s * var(--vspd, 1)) ease-out both;
   animation-delay: calc(0.45s * var(--vspd, 1));
 }
 .vboard-story-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
 .vboard-story-list li {
   position: relative; padding-left: 20px;
-  font: 500 14px/1.6 var(--vp-mono); color: rgba(217, 255, 242, 0.72);
+  font: 500 14px/1.6 var(--vp-mono); color: rgba(var(--vu-ink-rgb), calc(0.72 * var(--vu-ink-gain)));
   opacity: 0; animation: vinfo-slide calc(0.45s * var(--vspd, 1)) ease-out both;
 }
 .vboard-story-list li:nth-child(1) { animation-delay: calc(0.5s * var(--vspd, 1)); }
@@ -76,7 +76,7 @@
 }
 .vboard-story-foot {
   margin-top: 10px !important;
-  font-size: 11.5px !important; color: rgba(217, 255, 242, 0.45) !important;
+  font-size: 11.5px !important; color: rgba(var(--vu-ink-rgb), calc(0.45 * var(--vu-ink-gain))) !important;
 }
 
 /* ---- trait circles — ONE line, clickable, clear active state ---- */
@@ -104,16 +104,16 @@
   outline: 3px solid #f28c33; outline-offset: 4px;
   transform: scale(1.08);
 }
-.vinfo-pie-item[data-active="true"] span { color: #f28c33; }
+.vinfo-pie-item[data-active="true"] span { color: var(--vu-orange); }
 .vinfo-pies[data-selected="true"] .vinfo-pie-item:not([data-active="true"]) { opacity: 0.55; }
 .vinfo-pies[data-selected="true"] .vinfo-pie-item:not([data-active="true"]):hover { opacity: 0.9; }
 .vinfo-pie-item strong {
   font: 800 clamp(1rem, 1.5vw, 1.3rem) / 1 var(--vp-mono);
-  letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: #eafff8;
+  letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--vu-bright);
 }
 .vinfo-pie-item span {
   font: 700 9px/1.2 var(--vp-mono); text-transform: uppercase; letter-spacing: 0.1em;
-  color: rgba(217, 255, 242, 0.5); text-align: center;
+  color: rgba(var(--vu-ink-rgb), calc(0.5 * var(--vu-ink-gain))); text-align: center;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 82px;
   transition: color 200ms ease;
 }
@@ -153,7 +153,7 @@
 .vinfo-spiral .vinfo-coilgroup:hover { opacity: 1; }
 .vinfo-spiral .vinfo-coilgroup:hover .vinfo-coil { stroke-width: 10; filter: brightness(1.22); }
 /* % same size as the circles' numbers; tool names bigger and readable */
-.vinfo-spiral-pct { font: 800 24px var(--vp-mono); fill: #eafff8; letter-spacing: -0.02em; }
+.vinfo-spiral-pct { font: 800 24px var(--vp-mono); fill: var(--vu-bright); letter-spacing: -0.02em; }
 .vinfo-spiral-label { font: 700 14.5px var(--vp-mono); text-transform: uppercase; letter-spacing: 0.1em; }
 
 /* ---- stack columns: 12 months, bars grow from the baseline, per-column stagger ---- */
@@ -168,13 +168,13 @@
 .vinfo-column .vinfo-seg:hover { opacity: 1; }
 /* % numbers sized to match the trait circles' numbers at render scale */
 .vinfo-stack-pct {
-  font: 800 30px var(--vp-mono); fill: #eafff8; letter-spacing: -0.02em;
+  font: 800 30px var(--vp-mono); fill: var(--vu-bright); letter-spacing: -0.02em;
   opacity: 0; animation: vinfo-fade calc(0.5s * var(--vspd, 1)) ease-out both;
   animation-delay: calc((var(--i, 0) * 70ms + 450ms) * var(--vspd, 1));
 }
 /* the date names, big */
 .vinfo-stack-month {
-  font: 800 21px var(--vp-mono); fill: rgba(217, 255, 242, 0.78);
+  font: 800 21px var(--vp-mono); fill: rgba(var(--vu-ink-rgb), calc(0.78 * var(--vu-ink-gain)));
   text-transform: uppercase; letter-spacing: 0.1em;
 }
 
@@ -277,10 +277,10 @@
 .vtooldock-panel > .vtooldock-card { min-height: 0; }
 .vtooldock-card {
   margin: 10px 2px 4px;
-  border: 1px solid rgba(217, 255, 242, 0.14);
+  border: 1px solid rgba(var(--vu-ink-rgb), calc(0.14 * var(--vu-ink-gain)));
   border-radius: 12px;
   padding: 14px 16px;
-  background: linear-gradient(145deg, rgba(46, 232, 214, 0.05), transparent);
+  background: linear-gradient(145deg, rgba(var(--vu-accent-rgb), 0.05), transparent);
   animation: vtooldock-in 0.45s cubic-bezier(0.32, 0.72, 0, 1);
 }
 @keyframes vtooldock-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
@@ -290,14 +290,14 @@
   width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center;
   font: 800 11px/1 var(--vmono, ui-monospace, monospace); color: #06110d; font-style: normal;
 }
-.vtooldock-head b { font: 800 15px/1.2 var(--vmono, ui-monospace, monospace); color: #f4fffb; }
-.vtooldock-stats { color: #ffc64d; font: 700 11.5px/1.3 var(--vmono, ui-monospace, monospace); }
-.vtooldock-text { margin: 8px 0 0; color: rgba(217, 255, 242, 0.82); font-size: 13.5px; line-height: 1.55; }
-.vtooldock-hint { margin: 6px 0 0; color: rgba(217, 255, 242, 0.42); font: 600 10.5px/1.4 var(--vmono, ui-monospace, monospace); }
+.vtooldock-head b { font: 800 15px/1.2 var(--vmono, ui-monospace, monospace); color: var(--vu-ink); }
+.vtooldock-stats { color: var(--vu-warn); font: 700 11.5px/1.3 var(--vmono, ui-monospace, monospace); }
+.vtooldock-text { margin: 8px 0 0; color: rgba(var(--vu-ink-rgb), calc(0.82 * var(--vu-ink-gain))); font-size: 13.5px; line-height: 1.55; }
+.vtooldock-hint { margin: 6px 0 0; color: rgba(var(--vu-ink-rgb), calc(0.42 * var(--vu-ink-gain))); font: 600 10.5px/1.4 var(--vmono, ui-monospace, monospace); }
 /* The viber's own-words byline under a statement — mirrors the .vtooldock-hint dim caption (same
    mono stack, size and 0.42 dim), sat below the statement text. No new colour, font or motion. */
-.vtooldock-byline { margin-top: 6px; color: rgba(217, 255, 242, 0.42); font: 600 10.5px/1.4 var(--vmono, ui-monospace, monospace); }
-.vtoolbar-item[data-active="true"] { outline: 2px solid rgba(46, 232, 214, 0.6); outline-offset: 2px; border-radius: 8px; }
+.vtooldock-byline { margin-top: 6px; color: rgba(var(--vu-ink-rgb), calc(0.42 * var(--vu-ink-gain))); font: 600 10.5px/1.4 var(--vmono, ui-monospace, monospace); }
+.vtoolbar-item[data-active="true"] { outline: 2px solid rgba(var(--vu-accent-rgb), 0.6); outline-offset: 2px; border-radius: 8px; }
 button.vtoolbar-item { background: none; border: 0; padding: 0; cursor: pointer; transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1); }
 button.vtoolbar-item:hover { transform: translateY(-2px); }
 /* Per-tool deep stats: the statement sits left, the measured numbers right; they wrap under <768px. */
@@ -307,10 +307,10 @@ button.vtoolbar-item:hover { transform: translateY(-2px); }
 .vtooldock-deep { flex: 1 1 300px; min-width: 0; }
 .vtooldock-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; margin: 0; }
 .vtooldock-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.vtooldock-cell dt { margin: 0; color: rgba(217, 255, 242, 0.42); font: 700 10px/1.2 var(--vmono, ui-monospace, monospace); text-transform: uppercase; letter-spacing: 0.04em; }
-.vtooldock-cell dd { margin: 0; color: #f4fffb; font: 700 14px/1.25 var(--vmono, ui-monospace, monospace); overflow-wrap: anywhere; }
+.vtooldock-cell dt { margin: 0; color: rgba(var(--vu-ink-rgb), calc(0.42 * var(--vu-ink-gain))); font: 700 10px/1.2 var(--vmono, ui-monospace, monospace); text-transform: uppercase; letter-spacing: 0.04em; }
+.vtooldock-cell dd { margin: 0; color: var(--vu-ink); font: 700 14px/1.25 var(--vmono, ui-monospace, monospace); overflow-wrap: anywhere; }
 .vtooldock-spark { display: block; width: 220px; max-width: 100%; height: 36px; margin-top: 12px; }
-.vtooldock-native { margin: 10px 0 0; color: rgba(217, 255, 242, 0.82); font: 600 11px/1.4 var(--vmono, ui-monospace, monospace); }
+.vtooldock-native { margin: 10px 0 0; color: rgba(var(--vu-ink-rgb), calc(0.82 * var(--vu-ink-gain))); font: 600 11px/1.4 var(--vmono, ui-monospace, monospace); }
 @media (max-width: 767px) { .vtooldock-deep { flex-basis: 100%; } }
 @media (prefers-reduced-motion: reduce) {
   .vtooldock-panel, .vtooldock-card, .vinfo-pie-mode, .vinfo-pie-item[data-active="true"] .vinfo-pie { transition: none; animation: none; }

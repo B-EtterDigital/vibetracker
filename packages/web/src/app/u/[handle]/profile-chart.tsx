@@ -40,7 +40,8 @@ const VW = 1000;
 const VH = 240;
 const TOP = 14;
 const BASE = 226;
-const COMBINED_COLOR = "#2ee8d6";
+// The "all sources" series is drawn in the theme accent, so it follows dark and light.
+const COMBINED_COLOR = "var(--vu-accent)";
 
 function shortDate(date: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
@@ -292,7 +293,7 @@ export function ProfileUsageChart({ days, providers = [] }: { days: ChartDay[]; 
                 )) : null}
               </defs>
               {ticks.map((v) => (
-                <line x1="0" x2={VW} y1={y(v)} y2={y(v)} stroke="rgba(217,255,242,0.1)" strokeWidth="1" vectorEffect="non-scaling-stroke" key={`g-${v}`} />
+                <line x1="0" x2={VW} y1={y(v)} y2={y(v)} stroke="rgba(var(--vu-ink-rgb), calc(0.1 * var(--vu-ink-gain)))" strokeWidth="1" vectorEffect="non-scaling-stroke" key={`g-${v}`} />
               ))}
               {stacked ? (
                 // Flat stacked: gradient-filled bands, no stroke — a hairline surface gap between
@@ -303,13 +304,13 @@ export function ProfileUsageChart({ days, providers = [] }: { days: ChartDay[]; 
                 })
               ) : (
                 <>
-                  <line x1="0" x2={VW} y1={y(avg)} y2={y(avg)} stroke="rgba(217,255,242,0.28)" strokeWidth="1" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+                  <line x1="0" x2={VW} y1={y(avg)} y2={y(avg)} stroke="rgba(var(--vu-ink-rgb), calc(0.28 * var(--vu-ink-gain)))" strokeWidth="1" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
                   <path d={areaPath(single)} fill="url(#vp-area)" stroke="none" />
                   <path d={linePath(single)} fill="none" stroke={activeColor} strokeWidth="2.25" vectorEffect="non-scaling-stroke" />
                 </>
               )}
               {activePoint && hoverable ? (
-                <line x1={x(active as number)} x2={x(active as number)} y1={TOP} y2={BASE} stroke="rgba(46,232,214,0.45)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+                <line x1={x(active as number)} x2={x(active as number)} y1={TOP} y2={BASE} stroke="rgba(var(--vu-accent-rgb), 0.45)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
               ) : null}
             </svg>
           )}

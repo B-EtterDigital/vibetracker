@@ -9,7 +9,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { HeroCustomize } from "./profile-hero-custom";
-import type { HeroMetric } from "./profile-hero";
+import type { HeroMetric } from "./profile-layout";
 import { t } from "../../../lib/i18n";
 
 export interface TopPulse {
