@@ -59,7 +59,7 @@ export default async function Image({ params }: { params: Promise<{ handle: stri
           : tokens > 0
             ? { label: "TOKENS", value: new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(tokens) }
             : { label: "OPERATIONS", value: formatInt(read.facts.ops) },
-        { label: "CREDITS", value: formatInt(profile.latest?.total_credits ?? creditsSum) },
+        ...(showCost ? [{ label: "CREDITS", value: formatInt(profile.latest?.total_credits ?? creditsSum) }] : []),
         { label: "DAYS", value: String(read.facts.days) },
         { label: "SOURCES", value: String(read.facts.providers) },
       ]

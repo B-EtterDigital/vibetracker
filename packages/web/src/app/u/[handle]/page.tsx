@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { cache, type ReactNode } from "react";
 import { loadProfileRows, loadVisibility } from "../../../lib/profile-public";
+import { usageReaderKind } from "../../../lib/supabase";
 import { spendPercentiles, stripCost } from "../../../lib/profile-redact";
 import { buildVibeHexagon } from "../../../lib/vibe-hexagon";
 import { t } from "../../../lib/i18n";
@@ -289,7 +290,7 @@ export async function renderProfile({ handle, pass = null, theme = "dark", embed
       label: vibeLabel(c.id),
       amount: showCost
         ? `${formatInt(c.ops)} ops · ${formatInt(c.credits)} cr · ${formatUsd(c.usd)} · ${shareLabel(c.ops, opsTotal)}%`
-        : `${formatInt(c.ops)} ops · ${formatInt(c.credits)} cr · ${shareLabel(c.ops, opsTotal)}%`,
+        : `${formatInt(c.ops)} ops · ${shareLabel(c.ops, opsTotal)}%`,
       share: opsTotal > 0 ? (c.ops / opsTotal) * 100 : 0,
     }));
 
@@ -384,7 +385,8 @@ export async function renderProfile({ handle, pass = null, theme = "dark", embed
       title: `Last tracked usage was ${fmtDate(activity.lastActive)}`,
     });
   }
-  if (totalCredits > 0) {
+  // Credits are what a provider bills in, so they are shown only with cost.
+  if (showCost && totalCredits > 0) {
     heroMetrics.push({
       label: "Credits burned",
       value: formatInt(totalCredits),
@@ -554,7 +556,7 @@ export async function renderProfile({ handle, pass = null, theme = "dark", embed
   });
 
   return (
-    <div className="vu-root" data-vu-theme={theme}>
+    <div className="vu-root" data-vu-theme={theme} data-vu-reader={isDemo ? undefined : usageReaderKind()}>
       {embed ? <EmbedBridge fit={embed === "fit"} /> : null}
       <MotionGovernor />
       <section className="vprofile">

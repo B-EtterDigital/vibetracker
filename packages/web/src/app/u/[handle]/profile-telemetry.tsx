@@ -42,16 +42,17 @@ function deltaCopy(deltaPercent: number | null): string {
   return `${deltaPercent > 0 ? "+" : ""}${deltaPercent.toFixed(1)}%`;
 }
 
-function initialMetric(days: ChartDay[]): TelemetryMetric {
+function initialMetric(days: ChartDay[], showCost: boolean): TelemetryMetric {
+  if (!showCost) return "ops";
   if (days.some((day) => Number.isFinite(day.usd) && day.usd > 0)) return "usd";
   if (days.some((day) => Number.isFinite(day.ops) && day.ops > 0)) return "ops";
   return "credits";
 }
 
-// showCost false: cost is hidden for this viewer, so the spend metric is not offered at all.
+// showCost false: cost is hidden for this viewer, so spend and credits are not offered at all.
 export function UsageTelemetry({ days, providers = [], showCost = true }: { days: ChartDay[]; providers?: ProviderSeries[]; showCost?: boolean }) {
   const [range, setRange] = useState<TelemetryRange>(30);
-  const [metric, setMetric] = useState<TelemetryMetric>(() => initialMetric(days));
+  const [metric, setMetric] = useState<TelemetryMetric>(() => initialMetric(days, showCost));
   const model = useMemo(() => buildTelemetryModel(days, providers, range, metric), [days, providers, range, metric]);
 
   if (!model) return null;
@@ -84,7 +85,7 @@ export function UsageTelemetry({ days, providers = [], showCost = true }: { days
           <div className="vtelemetry-control">
             <span>metric</span>
             <div role="group" aria-label="Comparison metric">
-              {METRICS.filter((item) => showCost || item.id !== "usd").map((item) => (
+              {METRICS.filter((item) => showCost || item.id === "ops").map((item) => (
                 <button type="button" aria-pressed={metric === item.id} onClick={() => setMetric(item.id)} key={item.id}>
                   {item.label}
                 </button>

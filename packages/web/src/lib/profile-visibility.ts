@@ -307,7 +307,7 @@ export function sectionCopy(): SectionCopy[] {
     { key: "headline_stats", label: t("visibility.section.stats", "Headline numbers"),
       description: t("visibility.section.stats.desc", "Active days, tokens, disciplines, sources and streak.") },
     { key: "cost_value", label: t("visibility.section.cost", "Cost figures"),
-      description: t("visibility.section.cost.desc", "Every API-equivalent dollar amount, on the profile and in its charts.") },
+      description: t("visibility.section.cost.desc", "Every dollar amount and provider credit count, on the profile, in its charts and on the board.") },
     { key: "models_coding", label: t("visibility.section.coding", "Coding models and tools"),
       description: t("visibility.section.coding.desc", "Which coding models and CLIs you use, the token split and your agents.") },
     { key: "models_media", label: t("visibility.section.media", "Media models"),

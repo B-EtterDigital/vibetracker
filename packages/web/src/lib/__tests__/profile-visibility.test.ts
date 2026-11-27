@@ -121,20 +121,27 @@ test("a pass must be a uuid", () => {
   assert.equal(cleanPass(undefined), null);
 });
 
-test("stripping cost leaves no dollar amount anywhere in the profile", () => {
+test("stripping cost leaves no dollar amount and no credit count anywhere in the profile", () => {
   const profile = buildDemoProfile();
   assert.ok((profile.latest?.total_usd ?? 0) > 0, "the fixture carries spend");
+  assert.ok((profile.latest?.total_credits ?? 0) > 0, "the fixture carries credits");
   const stripped = stripCost(profile);
   const amounts: number[] = [];
+  const credits: number[] = [];
   JSON.stringify(stripped, (key, value) => {
     if ((key === "usd" || key === "total_usd" || key === "cost") && typeof value === "number") amounts.push(value);
+    // Credits are what a provider bills in; they count as cost (ruled 2026-11-27).
+    if ((key === "credits" || key === "total_credits") && typeof value === "number") credits.push(value);
     return value;
   });
   assert.ok(amounts.length > 100);
   assert.ok(amounts.every((value) => value === 0));
+  assert.ok(credits.length > 100);
+  assert.ok(credits.every((value) => value === 0));
   assert.equal(stripped.usageDays.length, profile.usageDays.length);
   assert.deepEqual(stripped.usageDays.map((d) => d.ops), profile.usageDays.map((d) => d.ops));
   assert.ok((profile.latest?.total_usd ?? 0) > 0, "the original is not mutated");
+  assert.ok((profile.latest?.total_credits ?? 0) > 0, "the original is not mutated");
 });
 
 test("calendar percentiles keep the order of days and carry no amount", () => {

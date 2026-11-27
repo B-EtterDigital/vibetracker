@@ -1,8 +1,9 @@
 // Server-side redaction for a profile whose owner has not shared cost.
 //
-// Every dollar field is set to zero before the data is handed to anything that renders, so an
-// API-equivalent amount can never travel to a browser inside a chart series, a tooltip or a
-// component prop. Counts (operations, credits, tokens, days) are untouched.
+// Cost is every dollar amount and every provider credit count (credits are what a provider
+// bills in, so they say what was spent; ruled 2026-11-27). Both are set to zero before the data
+// is handed to anything that renders, so neither can travel to a browser inside a chart series,
+// a tooltip or a component prop. Counts of work (operations, tokens, days) are untouched.
 //
 // Identity reads that need spend to stay stable (signal tier, archetype, hexagon scores) are
 // computed from the full profile first; they output words and 0-100 scores, never amounts.
@@ -12,12 +13,12 @@ import type { ProfileView } from "./data.ts";
 export function stripCost(profile: ProfileView): ProfileView {
   return {
     ...profile,
-    latest: profile.latest ? { ...profile.latest, total_usd: 0 } : null,
-    providers: profile.providers.map((row) => ({ ...row, usd: 0 })),
-    usageDays: profile.usageDays.map((row) => ({ ...row, usd: 0 })),
-    categories: profile.categories.map((row) => ({ ...row, usd: 0 })),
-    providerDays: profile.providerDays.map((row) => ({ ...row, usd: 0 })),
-    providerModels: profile.providerModels.map((row) => ({ ...row, usd: 0 })),
+    latest: profile.latest ? { ...profile.latest, total_usd: 0, total_credits: 0 } : null,
+    providers: profile.providers.map((row) => ({ ...row, usd: 0, credits: 0 })),
+    usageDays: profile.usageDays.map((row) => ({ ...row, usd: 0, credits: 0 })),
+    categories: profile.categories.map((row) => ({ ...row, usd: 0, credits: 0 })),
+    providerDays: profile.providerDays.map((row) => ({ ...row, usd: 0, credits: 0 })),
+    providerModels: profile.providerModels.map((row) => ({ ...row, usd: 0, credits: 0 })),
     agents: profile.agents?.map((row) => ({ ...row, cost: 0 })),
     // Declared subscriptions are a statement about spending.
     selfReportedSubs: undefined,
