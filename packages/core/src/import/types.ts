@@ -10,18 +10,22 @@
 // number the source does not give stays null.
 
 // A source is added here together with its parser and a captured fixture, never before.
-export type ImportSourceId = "viberank";
+export type ImportSourceId = "viberank" | "ccusage";
 
 /** Spend on one model on one day, as the source states it. */
 export interface ImportedModelCost {
   model: string;
   usd: number;
+  /** Tokens on this model that day, when the source states them. */
+  tokens?: number;
 }
 
 /** One day of the source's history. `usd` is the day's total; `models` may not add up to it. */
 export interface ImportedDay {
   date: string; // YYYY-MM-DD
   usd: number;
+  /** Tokens that day, when the source states them; null when it states none for the day. */
+  tokens: number | null;
   models: ImportedModelCost[];
 }
 

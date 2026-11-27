@@ -24,7 +24,7 @@ const counted = (records: readonly NormalizedRecord[]) => sum(records.filter(isI
 
 function history(days: Array<[string, number, Record<string, number>?]>): ImportedHistory {
   const list = days.map(([date, usd, models]) => ({
-    date, usd, models: Object.entries(models ?? {}).map(([model, amount]) => ({ model, usd: amount })),
+    date, usd, tokens: null, models: Object.entries(models ?? {}).map(([model, amount]) => ({ model, usd: amount })),
   }));
   return { source: "viberank", ref: "sample-viber", days: list, firstDay: list[0]?.date ?? null, lastDay: list.at(-1)?.date ?? null, totals: { usd: null, tokens: null, rank: null } };
 }

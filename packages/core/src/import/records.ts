@@ -20,6 +20,7 @@ import type { ImportSourceId, ImportedHistory } from "./types.ts";
 
 export const IMPORT_SOURCES: Readonly<Record<ImportSourceId, { provider: string; label: string }>> = {
   viberank: { provider: "viberank", label: "Viberank" },
+  ccusage: { provider: "ccusage-import", label: "a ccusage export" },
 };
 
 export const IMPORT_OPERATION = "import";

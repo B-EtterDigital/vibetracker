@@ -42,7 +42,7 @@ test("a captured Viberank profile page is read as it stands: every listed day, n
     assert.ok(split <= day.usd + 0.01, `${day.date}: the split never exceeds the day's total`);
   }
   // Tokens are a lifetime figure on Viberank. No day carries a token count.
-  assert.ok(history.days.every((day) => !("tokens" in day)));
+  assert.ok(history.days.every((day) => day.tokens === null));
 });
 
 test("the page Viberank serves for an unknown handle is reported as a missing profile", () => {
@@ -89,8 +89,8 @@ test("a saved JSON document with the same daily list is read the same way, and b
   assert.equal(result.ok, true);
   if (!result.ok) return;
   assert.deepEqual(result.history.days, [
-    { date: "2026-03-01", usd: 3, models: [] },
-    { date: "2026-03-02", usd: 12.5, models: [{ model: "claude-opus-5", usd: 10 }, { model: "gpt-6.1-sol", usd: 2.5 }] },
+    { date: "2026-03-01", usd: 3, tokens: null, models: [] },
+    { date: "2026-03-02", usd: 12.5, tokens: null, models: [{ model: "claude-opus-5", usd: 10 }, { model: "gpt-6.1-sol", usd: 2.5 }] },
   ]);
   assert.equal(result.history.ref, "sample-viber");
   assert.deepEqual(result.history.totals, { usd: null, tokens: null, rank: null }, "a figure the source does not state stays null");

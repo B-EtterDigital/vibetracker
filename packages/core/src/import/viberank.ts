@@ -135,7 +135,8 @@ function readDays(raw: unknown, warnings: string[]): ImportedDay[] {
     }
     models.sort((a, b) => b.usd - a.usd || a.model.localeCompare(b.model));
     // A date listed twice is read once: the first entry stands.
-    if (!byDate.has(row.date)) byDate.set(row.date, { date: row.date, usd: row.total, models });
+    // Viberank states tokens for the lifetime only, never for a day.
+    if (!byDate.has(row.date)) byDate.set(row.date, { date: row.date, usd: row.total, tokens: null, models });
     else skipped += 1;
   }
   if (raw.length > MAX_IMPORT_DAYS) warnings.push(`Only the first ${MAX_IMPORT_DAYS} days were read.`);

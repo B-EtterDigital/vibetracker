@@ -1,0 +1,119 @@
+/* Import page. Every colour is a token below, so dark and light are the same rules.
+   Motion: none beyond focus and hover colour; the chart is drawn once. */
+
+.vimport {
+  --vi-ink: #eef7f4;
+  --vi-ink-2: rgba(217, 255, 242, 0.74);
+  --vi-ink-3: rgba(217, 255, 242, 0.56);
+  --vi-surface: #0b1217;
+  --vi-well: #070d11;
+  --vi-line: rgba(217, 255, 242, 0.14);
+  --vi-line-2: rgba(217, 255, 242, 0.28);
+  --vi-accent: #2ee8d6;
+  --vi-on-accent: #04110f;
+  --vi-warn: #ffc64d;
+  --vi-off: #ff8a7a;
+  --vi-mono: var(--font-data), ui-monospace, SFMono-Regular, Menlo, monospace;
+  position: relative;
+  z-index: 1;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 28px clamp(16px, 3vw, 32px) 96px;
+  color: var(--vi-ink);
+}
+.vimport[data-vu-theme="light"] {
+  --vi-ink: #0c1418;
+  --vi-ink-2: rgba(12, 20, 24, 0.78);
+  --vi-ink-3: rgba(12, 20, 24, 0.62);
+  --vi-surface: #ffffff;
+  --vi-well: #f1f5f4;
+  --vi-line: rgba(12, 20, 24, 0.14);
+  --vi-line-2: rgba(12, 20, 24, 0.3);
+  --vi-accent: #0b8177;
+  --vi-on-accent: #ffffff;
+  --vi-warn: #8a5a00;
+  --vi-off: #b3261e;
+}
+.vimport[data-embed] { padding: 4px 2px 16px; max-width: none; }
+
+.vimport-head { margin-bottom: 22px; }
+.vimport-eyebrow { margin: 0 0 6px; font: 700 11px/1 var(--vi-mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--vi-accent); }
+.vimport-head h1 { margin: 0 0 8px; font: 700 clamp(1.6rem, 3.4vw, 2.3rem)/1.1 var(--font-display, inherit); letter-spacing: -0.01em; }
+.vimport-dek { margin: 0; max-width: 62ch; color: var(--vi-ink-2); }
+
+.vimport-console { display: grid; gap: 18px; }
+.vimport-switch { display: inline-flex; gap: 2px; padding: 3px; width: fit-content; border: 1px solid var(--vi-line); background: var(--vi-well); }
+.vimport-switch button {
+  padding: 8px 14px; border: 0; background: transparent; color: var(--vi-ink-2); cursor: pointer;
+  font: 600 12px/1 var(--vi-mono); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.vimport-switch button[aria-selected="true"] { background: var(--vi-accent); color: var(--vi-on-accent); }
+
+.vimport-form { display: grid; gap: 8px; padding: 18px; border: 1px solid var(--vi-line); background: var(--vi-surface); }
+.vimport-form > label { font: 600 12px/1.2 var(--vi-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--vi-ink-2); }
+.vimport-row { display: flex; gap: 8px; }
+.vimport-row input {
+  flex: 1 1 auto; min-width: 0; padding: 11px 12px; border: 1px solid var(--vi-line-2); background: var(--vi-well);
+  color: var(--vi-ink); font: 500 14px/1.2 var(--vi-mono);
+}
+.vimport-row button {
+  flex: 0 0 auto; padding: 0 18px; border: 0; background: var(--vi-accent); color: var(--vi-on-accent); cursor: pointer;
+  font: 700 12px/1 var(--vi-mono); letter-spacing: 0.08em; text-transform: uppercase;
+}
+.vimport-row button:disabled { opacity: 0.6; cursor: progress; }
+.vimport-hint { margin: 0; font-size: 12.5px; color: var(--vi-ink-3); }
+
+.vimport-drop {
+  position: relative; display: grid; gap: 6px; place-items: center; text-align: center; padding: 34px 16px;
+  border: 1.5px dashed var(--vi-line-2); background: var(--vi-well); cursor: pointer;
+}
+.vimport-drop[data-dragging] { border-color: var(--vi-accent); }
+.vimport-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.vimport-drop strong { font: 600 14px/1.3 var(--vi-mono); }
+.vimport-drop span { max-width: 52ch; font-size: 12.5px; color: var(--vi-ink-3); }
+
+.vimport :is(button, input, .vimport-drop):focus-visible { outline: 2px solid var(--vi-accent); outline-offset: 2px; }
+.vimport-drop:focus-within { outline: 2px solid var(--vi-accent); outline-offset: 2px; }
+
+.vimport-error { margin: 0; padding: 12px 14px; border-left: 3px solid var(--vi-off); background: var(--vi-well); color: var(--vi-ink); }
+
+.vimport-result { display: grid; gap: 20px; padding: 20px; border: 1px solid var(--vi-line); background: var(--vi-surface); }
+.vimport-pill {
+  display: inline-flex; align-items: center; gap: 8px; width: fit-content; margin: 0; padding: 5px 10px;
+  border: 1px solid var(--vi-line-2); font: 600 12px/1 var(--vi-mono); color: var(--vi-ink-2);
+}
+.vimport-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--vi-warn); }
+
+.vimport-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0; margin: 0; border-top: 1px solid var(--vi-line); }
+.vimport-stats > div { padding: 12px 14px 12px 0; border-bottom: 1px solid var(--vi-line); }
+.vimport-stats dt { font: 600 10.5px/1 var(--vi-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--vi-ink-3); }
+.vimport-stats dd { margin: 6px 0 4px; font: 700 22px/1 var(--vi-mono); font-variant-numeric: tabular-nums; }
+.vimport-stats span { font-size: 12px; color: var(--vi-ink-3); }
+
+.vimport-chart { margin: 0; }
+.vimport-chart svg { display: block; width: 100%; height: 120px; border-bottom: 1px solid var(--vi-line-2); }
+.vimport-bar { fill: var(--vi-accent); }
+.vimport-chart figcaption { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font: 500 11px/1.3 var(--vi-mono); color: var(--vi-ink-3); }
+
+.vimport-result h2 { margin: 0 0 10px; font: 700 12px/1 var(--vi-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--vi-ink-2); }
+.vimport-models ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.vimport-models li { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) 7rem; gap: 12px; align-items: center; }
+.vimport-model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px/1.2 var(--vi-mono); }
+.vimport-track { height: 6px; background: var(--vi-well); }
+.vimport-track b { display: block; height: 100%; background: var(--vi-accent); }
+.vimport-amount { text-align: right; font: 600 13px/1.2 var(--vi-mono); font-variant-numeric: tabular-nums; }
+
+.vimport-warnings { margin: 0; padding: 10px 14px 10px 30px; border-left: 3px solid var(--vi-warn); background: var(--vi-well); font-size: 13px; }
+.vimport-rules ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; color: var(--vi-ink-2); font-size: 14px; }
+.vimport-next p { margin: 0; color: var(--vi-ink-2); font-size: 14px; line-height: 1.7; }
+.vimport-next code { margin-right: 6px; padding: 2px 7px; border: 1px solid var(--vi-line); background: var(--vi-well); color: var(--vi-ink); font: 500 12.5px/1.6 var(--vi-mono); }
+
+@media (max-width: 560px) {
+  .vimport-switch { display: flex; width: 100%; }
+  .vimport-switch button { flex: 1 1 0; padding: 9px 6px; white-space: nowrap; letter-spacing: 0.03em; }
+  .vimport-row { flex-direction: column; }
+  .vimport-row button { padding: 12px 18px; }
+  .vimport-models li { grid-template-columns: minmax(0, 1fr) 6rem; }
+  .vimport-track { grid-column: 1 / -1; grid-row: 2; }
+  .vimport-chart figcaption span:nth-child(2) { display: none; }
+}
