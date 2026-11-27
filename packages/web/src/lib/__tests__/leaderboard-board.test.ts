@@ -71,15 +71,18 @@ test("category and sort params flow verbatim into fetchLeaderboard", async () =>
   assert.deepEqual(rows, []);
 });
 
-test("unknown / missing params fall back to the all board sorted by spend", () => {
-  assert.deepEqual(parseLeaderboardFilters({}), { category: "all", sort: "usd" });
-  assert.deepEqual(parseLeaderboardFilters({ cat: "bogus", sort: "sideways" }), { category: "all", sort: "usd" });
-  assert.deepEqual(parseLeaderboardFilters({ cat: ["3d"], sort: ["ops"] }), { category: "3d", sort: "ops" });
-  assert.deepEqual(parseLeaderboardFilters({ cat: "MUSIC" }), { category: "music", sort: "usd" });
+// Operations is the default since 2026-11-27: cost is opt-in, so spend cannot rank everyone.
+test("unknown / missing params fall back to the all board sorted by operations", () => {
+  assert.deepEqual(parseLeaderboardFilters({}), { category: "all", sort: "ops" });
+  assert.deepEqual(parseLeaderboardFilters({ cat: "bogus", sort: "sideways" }), { category: "all", sort: "ops" });
+  assert.deepEqual(parseLeaderboardFilters({ cat: ["3d"], sort: ["usd"] }), { category: "3d", sort: "usd" });
+  assert.deepEqual(parseLeaderboardFilters({ cat: "MUSIC" }), { category: "music", sort: "ops" });
+  // An old shared link that names the former default still opens the spend board.
+  assert.deepEqual(parseLeaderboardFilters({ sort: "USD" }), { category: "all", sort: "usd" });
 });
 
 test("home page is a server component that parses params and calls fetchLeaderboard through the seam", () => {
-  assert.match(page, /from "\.\.\/lib\/leaderboard-data"/);
+  assert.match(page, /import \{ fetchLeaderboard \} from "\.\.\/lib\/leaderboard-cached"/);
   assert.match(page, /import \{ LeaderboardBoard \}/);
   assert.match(page, /const sp = await searchParams/);
   assert.match(page, /\{ filters, rows \} = await loadBoard\(sp, fetchLeaderboard\)/);
@@ -88,10 +91,10 @@ test("home page is a server component that parses params and calls fetchLeaderbo
 });
 
 test("shareable hrefs omit the two defaults so the base board stays at root", () => {
-  assert.equal(boardHref("all", "usd"), "/");
-  assert.equal(boardHref("music", "usd"), "/?cat=music");
-  assert.equal(boardHref("all", "ops"), "/?sort=ops");
-  assert.equal(boardHref("music", "ops"), "/?cat=music&sort=ops");
+  assert.equal(boardHref("all", "ops"), "/");
+  assert.equal(boardHref("music", "ops"), "/?cat=music");
+  assert.equal(boardHref("all", "usd"), "/?sort=usd");
+  assert.equal(boardHref("music", "usd"), "/?cat=music&sort=usd");
 });
 
 // ---- ROWS: flag only when country present -----------------------------------------------------
@@ -178,6 +181,16 @@ test("each row is a link to the viber profile with rank, handle, usd, and ops", 
   assert.match(board, /\{formatBoardUsd\(row\.totalUsd\)\}/);
 });
 
+test("a row whose owner has not shared cost leads with operations and never formats an amount", () => {
+  const hidden = board.slice(board.indexOf("{row.costHidden ? ("), board.indexOf(") : ("));
+  assert.ok(hidden.length > 0, "the board branches on costHidden");
+  assert.match(hidden, /\{formatCompactInt\(row\.totalOps\)\} ops/);
+  assert.match(hidden, /t\("board\.row\.costHidden", "cost not shared"\)/);
+  assert.doesNotMatch(hidden, /formatBoardUsd|totalUsd/);
+  // OPS is the first toggle because it is the default board.
+  assert.ok(board.indexOf('id: "ops", label: "OPS"') < board.indexOf('id: "usd", label: "SPEND"'));
+});
+
 // ---- PROFILE RANKINGS PANEL -------------------------------------------------------------------
 
 test("rankings panel renders one card per rank and nothing when empty", () => {
@@ -206,7 +219,7 @@ test("rankings fixtures: a top-3 card and its labels derive exactly from the dat
 
 test("profile page fetches category ranks and renders the placements panel near identity", () => {
   assert.match(profilePage, /import \{ ProfileRankings \}/);
-  assert.match(profilePage, /import \{ fetchCategoryRanks \} from "\.\.\/\.\.\/\.\.\/lib\/leaderboard-data"/);
+  assert.match(profilePage, /import \{ fetchCategoryRanks \} from "\.\.\/\.\.\/\.\.\/lib\/leaderboard-cached"/);
   assert.match(profilePage, /const categoryRanks = isDemo \|\| !can\.leaderboard_rank \? \[\] : await loadCategoryRanks\(profile\.handle, fetchCategoryRanks\)/);
   assert.match(profilePage, /if \(categoryRanks\.length\) add\("hero", "full", <ProfileRankings ranks=\{categoryRanks\} showCost=\{showCost\} key="rankings" \/>\)/);
 });

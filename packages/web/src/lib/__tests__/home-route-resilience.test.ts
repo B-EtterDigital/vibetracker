@@ -74,7 +74,7 @@ function spyTelemetry() {
 test("home route renders the empty board (not a crash) and breadcrumbs when fetchLeaderboard rejects", async () => {
   const spy = spyTelemetry();
   const load = makeLoader({
-    "../lib/leaderboard-data": {
+    "../lib/leaderboard-cached": {
       fetchLeaderboard: () => Promise.reject(Object.assign(new Error("board offline"), { code: "PGRST500" })),
     },
     "../../../core/src/telemetry": { createConsoleTelemetry: () => spy.telemetry },
@@ -96,9 +96,11 @@ test("home route renders the empty board (not a crash) and breadcrumbs when fetc
 test("home route still renders real rows and raises no fallback when fetchLeaderboard resolves", async () => {
   const spy = spyTelemetry();
   const load = makeLoader({
-    "../lib/leaderboard-data": {
+    "../lib/leaderboard-cached": {
       fetchLeaderboard: async () => [
         { rank: 1, handle: "ada", displayName: "Ada", country: null, totalUsd: 100, totalOps: 5, topCategory: null, activeDays: 0, modelCount: 0, attested: true },
+        // The default since 2026-11-27: the owner has not shared cost, so the row carries no amount.
+        { rank: 2, handle: "bob", displayName: "Bob", country: null, totalUsd: 0, costHidden: true, totalOps: 4200, topCategory: null, activeDays: 0, modelCount: 0, attested: false },
       ],
     },
     "../../../core/src/telemetry": { createConsoleTelemetry: () => spy.telemetry },
@@ -109,5 +111,12 @@ test("home route still renders real rows and raises no fallback when fetchLeader
 
   assert.match(html, /href="\/u\/ada"/);
   assert.doesNotMatch(html, /no vibers on this board yet/);
+  // ada shares cost and shows it; bob does not, and his row shows operations and says why.
+  const adaRow = html.slice(html.indexOf('href="/u/ada"'), html.indexOf('href="/u/bob"'));
+  const bobRow = html.slice(html.indexOf('href="/u/bob"'));
+  assert.match(adaRow, /\$100/);
+  assert.doesNotMatch(bobRow, /\$/, "a row without shared cost renders no dollar amount");
+  assert.match(bobRow, /4\.2K ops/);
+  assert.match(bobRow, /cost not shared/);
   assert.equal(spy.breadcrumbs.length, 0);
 });

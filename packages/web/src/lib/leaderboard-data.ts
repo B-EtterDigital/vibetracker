@@ -42,18 +42,25 @@ interface CategoryTotals {
   ops: number;
 }
 
-interface LatestEntry {
+// One viber's newest upload, reduced to what the boards need. Plain data only (no Map or Set),
+// so a list of these can be cached and handed between requests.
+export interface LatestEntry {
   handle: string;
   displayName: string | null;
   country: string | null;
   attested: boolean;
   allTotals: CategoryTotals;
-  categoryTotals: Map<ConcreteCategory, CategoryTotals>;
+  categoryTotals: Partial<Record<ConcreteCategory, CategoryTotals>>;
   topCategory: ConcreteCategory | null;
   activeDays: number;
-  allModels: Set<string>;
-  modelsByCategory: Map<ConcreteCategory, Set<string>>;
+  allModelCount: number;
+  modelCounts: Partial<Record<ConcreteCategory, number>>;
 }
+
+// The handles (lower case) whose owner shares cost with everyone. Cost is opt-in: a handle that
+// is not in this set never has a dollar amount shown on a board, the ticker or a rank card.
+export type CostPublic = ReadonlySet<string>;
+export const COST_PUBLIC_NONE: CostPublic = new Set<string>();
 
 function records(value: unknown): Array<Record<string, unknown>> {
   return Array.isArray(value)
@@ -94,7 +101,34 @@ function queryFailure(area: string, error: QueryError): Error {
   return failure;
 }
 
-async function fetchLatestEntries(): Promise<LatestEntry[]> {
+// Asks the visibility store who shares cost publicly. The function is part of the visibility
+// migration owned by C0X; until it exists, or when it fails, nobody does (the documented default).
+export async function fetchCostPublicHandles(): Promise<CostPublic> {
+  try {
+    const { data, error } = await supabaseServer().rpc("vibetracker_cost_public_handles");
+    if (error) {
+      telemetry.addBreadcrumb("leaderboard.cost-public.fallback", {
+        area: "web.leaderboard-data.visibility",
+        code: error.code ?? "unknown",
+        message: error.message,
+      }, "warn");
+      return COST_PUBLIC_NONE;
+    }
+    const handles = (Array.isArray(data) ? data : [])
+      .map((row) => normalizeHandle(typeof row === "string" ? row : (row as { handle?: unknown } | null)?.handle))
+      .filter(Boolean);
+    return new Set(handles);
+  } catch (error) {
+    telemetry.addBreadcrumb("leaderboard.cost-public.fallback", {
+      area: "web.leaderboard-data.visibility",
+      code: "threw",
+      message: error instanceof Error ? error.message : String(error),
+    }, "warn");
+    return COST_PUBLIC_NONE;
+  }
+}
+
+export async function fetchLatestEntries(): Promise<LatestEntry[]> {
   const sb = supabaseServer();
   const [submissionResult, identityResult] = await Promise.all([
     sb.from("vibetracker_submissions")
@@ -155,16 +189,18 @@ async function fetchLatestEntries(): Promise<LatestEntry[]> {
       { usd: 0, ops: 0 },
     );
 
-    const categoryTotals = new Map<ConcreteCategory, CategoryTotals>();
+    const categoryTotals: Partial<Record<ConcreteCategory, CategoryTotals>> = {};
     for (const row of providerDaily) {
       const id = category(row.category);
-      const current = categoryTotals.get(id) ?? { usd: 0, ops: 0 };
+      const current = categoryTotals[id] ?? { usd: 0, ops: 0 };
       current.usd += number(row.usd);
       current.ops += number(row.ops);
-      categoryTotals.set(id, current);
+      categoryTotals[id] = current;
     }
-    const topCategory = [...categoryTotals.entries()]
-      .sort(([aCategory, a], [bCategory, b]) => b.usd - a.usd || b.ops - a.ops || aCategory.localeCompare(bCategory))[0]?.[0] ?? null;
+    // The discipline a viber does most, by operations. It was ranked by spend; with cost opt-in
+    // the label must not be derived from an amount the owner has not shared.
+    const topCategory = (Object.entries(categoryTotals) as Array<[ConcreteCategory, CategoryTotals]>)
+      .sort(([aCategory, a], [bCategory, b]) => b.ops - a.ops || aCategory.localeCompare(bCategory))[0]?.[0] ?? null;
 
     const activeDays = new Set(
       records(submission.vibetracker_submission_daily_usage)
@@ -184,6 +220,8 @@ async function fetchLatestEntries(): Promise<LatestEntry[]> {
       models.add(model);
       modelsByCategory.set(id, models);
     }
+    const modelCounts: Partial<Record<ConcreteCategory, number>> = {};
+    for (const [id, models] of modelsByCategory) modelCounts[id] = models.size;
 
     return [{
       handle,
@@ -194,26 +232,30 @@ async function fetchLatestEntries(): Promise<LatestEntry[]> {
       categoryTotals,
       topCategory,
       activeDays,
-      allModels,
-      modelsByCategory,
+      allModelCount: allModels.size,
+      modelCounts,
     }];
   });
 }
 
-function rowFor(entry: LatestEntry, selected: LeaderboardCategory): LeaderboardRow {
+function rowFor(entry: LatestEntry, selected: LeaderboardCategory, costPublic: CostPublic): LeaderboardRow {
   // The all board sums provider-daily rows across categories so its totals equal the category parts.
   const totals = selected === "all"
     ? entry.allTotals
-    : entry.categoryTotals.get(selected) ?? { usd: 0, ops: 0 };
+    : entry.categoryTotals[selected] ?? { usd: 0, ops: 0 };
   const modelCount = selected === "all"
-    ? entry.allModels.size
-    : entry.modelsByCategory.get(selected)?.size ?? 0;
+    ? entry.allModelCount
+    : entry.modelCounts[selected] ?? 0;
+  const costHidden = !costPublic.has(normalizeHandle(entry.handle));
   return {
     rank: 0,
     handle: entry.handle,
     displayName: entry.displayName,
     country: entry.country,
-    totalUsd: totals.usd,
+    // An amount the owner has not shared is never placed on a row, so it cannot be rendered,
+    // sorted on or serialized by anything downstream.
+    totalUsd: costHidden ? 0 : totals.usd,
+    costHidden,
     totalOps: totals.ops,
     topCategory: entry.topCategory,
     activeDays: entry.activeDays,
@@ -222,31 +264,34 @@ function rowFor(entry: LatestEntry, selected: LeaderboardCategory): LeaderboardR
   };
 }
 
-function rankedRows(entries: LatestEntry[], selected: LeaderboardCategory, sort: LeaderboardSort): LeaderboardRow[] {
+// Sorting by spend ranks the vibers who share cost; everyone else follows in order of operations,
+// because their amount reads as zero here. Sorting by operations treats everyone alike.
+function rankedRows(entries: readonly LatestEntry[], selected: LeaderboardCategory, sort: LeaderboardSort, costPublic: CostPublic): LeaderboardRow[] {
   const metric = sort === "ops" ? "totalOps" : "totalUsd";
   const alternate = sort === "ops" ? "totalUsd" : "totalOps";
   return entries
-    .map((entry) => rowFor(entry, selected))
+    .map((entry) => rowFor(entry, selected, costPublic))
     .filter((row) => selected === "all" || row.totalOps > 0 || row.totalUsd > 0)
     .sort((a, b) => b[metric] - a[metric] || b[alternate] - a[alternate] || a.handle.localeCompare(b.handle))
     .map((row, index) => ({ ...row, rank: index + 1 }));
 }
 
-export async function fetchLeaderboard(filters: LeaderboardFilters): Promise<LeaderboardRow[]> {
-  const entries = await fetchLatestEntries();
+// ---- pure composers: the same answers from an already loaded list ---------------------------
+
+export function leaderboardFrom(entries: readonly LatestEntry[], filters: LeaderboardFilters, costPublic: CostPublic): LeaderboardRow[] {
   const limit = filters.limit === undefined
     ? 100
     : Number.isFinite(filters.limit) ? Math.max(0, Math.floor(filters.limit)) : 100;
-  return rankedRows(entries, filters.category, filters.sort).slice(0, limit);
+  return rankedRows(entries, filters.category, filters.sort, costPublic).slice(0, limit);
 }
 
-export async function fetchCategoryRanks(handle: string): Promise<CategoryRank[]> {
-  const entries = await fetchLatestEntries();
+// A placement is the viber's position on the board every visitor sees by default: operations.
+export function categoryRanksFrom(entries: readonly LatestEntry[], handle: string, costPublic: CostPublic): CategoryRank[] {
   const wanted = normalizeHandle(handle);
   if (!wanted) return [];
 
   return CATEGORY_ORDER.flatMap((selected): CategoryRank[] => {
-    const board = rankedRows(entries, selected, "usd");
+    const board = rankedRows(entries, selected, "ops", costPublic);
     const placement = board.find((row) => normalizeHandle(row.handle) === wanted && row.totalOps > 0);
     return placement ? [{
       category: selected,
@@ -256,4 +301,25 @@ export async function fetchCategoryRanks(handle: string): Promise<CategoryRank[]
       ops: placement.totalOps,
     }] : [];
   });
+}
+
+// Position on the all-disciplines board by operations, or null when the handle is not on it.
+export function globalRankFrom(entries: readonly LatestEntry[], handle: string): number | null {
+  const wanted = normalizeHandle(handle);
+  if (!wanted) return null;
+  const row = rankedRows(entries, "all", "ops", COST_PUBLIC_NONE)
+    .find((candidate) => normalizeHandle(candidate.handle) === wanted && candidate.totalOps > 0);
+  return row?.rank ?? null;
+}
+
+// ---- uncached loaders (the cached ones for pages live in leaderboard-cached.ts) -------------
+
+export async function fetchLeaderboard(filters: LeaderboardFilters): Promise<LeaderboardRow[]> {
+  const [entries, costPublic] = await Promise.all([fetchLatestEntries(), fetchCostPublicHandles()]);
+  return leaderboardFrom(entries, filters, costPublic);
+}
+
+export async function fetchCategoryRanks(handle: string): Promise<CategoryRank[]> {
+  const [entries, costPublic] = await Promise.all([fetchLatestEntries(), fetchCostPublicHandles()]);
+  return categoryRanksFrom(entries, handle, costPublic);
 }

@@ -296,10 +296,14 @@ test("signed-out topbar keeps the retained public profile beside the sign-in chi
 test("global shell ticker uses live board data and remains motion-safe", () => {
   assert.match(layout, /import \{ SiteTicker \}/);
   assert.match(layout, /<SiteTicker \/>/);
-  assert.match(ticker, /vibetracker_leaderboard_self_reported/);
+  // The leader and the head count come from the same cached list the board renders.
+  assert.match(ticker, /import \{ fetchBoardFacts \} from "\.\.\/lib\/leaderboard-cached"/);
   assert.match(ticker, /vibetracker_submissions/);
+  // Cost is opt-in since 2026-11-27: the ticker reads and prints no dollar amount at all.
+  assert.doesNotMatch(ticker, /total_usd|totalUsd|leaderUsd|fmtUsd|\$\$\{/);
+  assert.match(ticker, /t\("ticker\.leader", "\{handle\} leads with \{ops\} operations"/);
   assert.match(layout, /import \{ CLI_RUNNER \} from "\.\.\/lib\/cli-command\.ts"/);
-  assert.match(ticker, /`run \$\{CLI_RUNNER\} to join`/);
+  assert.match(ticker, /t\("ticker\.join", "run \{cmd\} to join", \{ cmd: CLI_RUNNER \}\)/);
   assert.match(layout, /<code>\{CLI_RUNNER\}<\/code>/);
   assert.match(ticker, /telemetry\.captureError/);
   assert.match(ticker, /aria-label="Live board stats"/);

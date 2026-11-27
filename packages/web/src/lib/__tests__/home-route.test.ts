@@ -11,7 +11,8 @@ test("home route is a compact server-owned leaderboard surface", () => {
   // URL params, parses them into planner-contract filters, and hands them to fetchLeaderboard.
   assert.match(page, /const sp = await searchParams/);
   assert.match(page, /\{ filters, rows \} = await loadBoard\(sp, fetchLeaderboard\)/);
-  assert.match(page, /from "\.\.\/lib\/leaderboard-data"/);
+  // The page reads the cached loaders: one shared list of newest uploads instead of a query per request.
+  assert.match(page, /import \{ fetchLeaderboard \} from "\.\.\/lib\/leaderboard-cached"/);
   assert.match(page, /<LeaderboardBoard filters=\{filters\} rows=\{rows\} \/>/);
   assert.doesNotMatch(page, /"use client"/);
   assert.doesNotMatch(page, /UsageSignalDock|HomeViberSpectrum|LeaderboardPodiumWavePanel|HomeControlTowerPanel/);

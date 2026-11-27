@@ -25,6 +25,14 @@ function mockSupabaseReturning(results: Record<string, QueryResult>) {
       };
       return builder;
     },
+    // The visibility store's batch answer: which handles share cost with everyone. A database
+    // without the visibility migration answers "function not found", which is today's state.
+    rpc(name: string) {
+      return Promise.resolve(results[`rpc:${name}`] ?? {
+        data: null,
+        error: { message: `Could not find the function public.${name}`, code: "PGRST202" },
+      });
+    },
   };
   return { client, calls };
 }
@@ -128,16 +136,19 @@ const submissions = [
   },
 ];
 
-function runtime() {
+// costPublic: the handles that share cost with everyone. Omitted = the function does not exist.
+const EVERYONE_SHARES = ["ada", "bob", "legacyviber"];
+function runtime(costPublic?: string[]) {
   const mock = mockSupabaseReturning({
     vibetracker_submissions: { data: submissions, error: null },
     vibetracker_public_identities: { data: identities, error: null },
+    ...(costPublic ? { "rpc:vibetracker_cost_public_handles": { data: costPublic, error: null } } : {}),
   });
   return { ...mock, exports: loadLeaderboardData(() => mock.client) };
 }
 
 test("fetchLeaderboard uses latest aggregate rows, filters categories, changes sort, and passes country/legacy rows", async () => {
-  const allRuntime = runtime();
+  const allRuntime = runtime(EVERYONE_SHARES);
   const fetchLeaderboard = allRuntime.exports.fetchLeaderboard as (filters: unknown) => Promise<Array<Record<string, unknown>>>;
   const all = await fetchLeaderboard({ category: "all", sort: "usd" });
 
@@ -156,7 +167,7 @@ test("fetchLeaderboard uses latest aggregate rows, filters categories, changes s
   assert.equal(all[2]?.attested, false);
   assert.deepEqual(allRuntime.calls, ["vibetracker_submissions", "vibetracker_public_identities"]);
 
-  const categoryRuntime = runtime();
+  const categoryRuntime = runtime(EVERYONE_SHARES);
   const fetchCategoryBoard = categoryRuntime.exports.fetchLeaderboard as (filters: unknown) => Promise<Array<Record<string, unknown>>>;
   const codingByOps = await fetchCategoryBoard({ category: "coding", sort: "ops" });
   assert.deepEqual(codingByOps.map((row) => [row.rank, row.handle, row.totalOps, row.totalUsd]), [
@@ -167,7 +178,7 @@ test("fetchLeaderboard uses latest aggregate rows, filters categories, changes s
 });
 
 test("the all board ranks by provider-daily sums and stays consistent with its category parts", async () => {
-  const testRuntime = runtime();
+  const testRuntime = runtime(EVERYONE_SHARES);
   const fetchLeaderboard = testRuntime.exports.fetchLeaderboard as (filters: unknown) => Promise<Array<Record<string, unknown>>>;
   const all = await fetchLeaderboard({ category: "all", sort: "usd" });
   const ada = all.find((row) => row.handle === "ada");
@@ -180,7 +191,7 @@ test("the all board ranks by provider-daily sums and stays consistent with its c
 });
 
 test("an attested identity suppresses a legacy board entry with the same normalized handle", async () => {
-  const testRuntime = runtime();
+  const testRuntime = runtime(EVERYONE_SHARES);
   const fetchLeaderboard = testRuntime.exports.fetchLeaderboard as (filters: unknown) => Promise<Array<Record<string, unknown>>>;
   const all = await fetchLeaderboard({ category: "all", sort: "usd" });
   const adaRows = all.filter((row) => String(row.handle).toLowerCase() === "ada");
@@ -190,14 +201,89 @@ test("an attested identity suppresses a legacy board entry with the same normali
   assert.equal(adaRows[0]?.totalUsd, 265);
 });
 
+// A placement is the position on the default board, which is ranked by operations since
+// 2026-11-27 (it was spend). On image: LegacyViber 70 ops, bob 20, ada 10.
 test("fetchCategoryRanks ranks only positive-op categories and reports each board size", async () => {
-  const testRuntime = runtime();
+  const testRuntime = runtime(EVERYONE_SHARES);
   const fetchCategoryRanks = testRuntime.exports.fetchCategoryRanks as (handle: string) => Promise<Array<Record<string, unknown>>>;
   const placements = await fetchCategoryRanks("ADA");
 
   assert.deepEqual(placements, [
     { category: "coding", rank: 2, of: 2, usd: 20, ops: 5 },
-    { category: "image", rank: 1, of: 3, usd: 244, ops: 10 },
+    { category: "image", rank: 3, of: 3, usd: 244, ops: 10 },
   ]);
   assert.deepEqual(testRuntime.calls, ["vibetracker_submissions", "vibetracker_public_identities"]);
+});
+
+// ---- COST IS OPT-IN (2026-11-27) -----------------------------------------------------------------
+
+test("without the visibility function nobody shares cost: no amount on any row, ranked by operations", async () => {
+  const testRuntime = runtime();
+  const fetchLeaderboard = testRuntime.exports.fetchLeaderboard as (filters: unknown) => Promise<Array<Record<string, unknown>>>;
+  for (const sort of ["usd", "ops"]) {
+    const all = await fetchLeaderboard({ category: "all", sort });
+    assert.deepEqual(all.map((row) => [row.rank, row.handle, row.totalOps, row.totalUsd, row.costHidden]), [
+      [1, "LegacyViber", 72, 0, true],
+      [2, "bob", 50, 0, true],
+      [3, "ada", 15, 0, true],
+    ], `sort=${sort}`);
+    assert.doesNotMatch(JSON.stringify(all), /265|244|"totalUsd":(?!0[,}])/, "no amount travels on a hidden row");
+  }
+  const fetchCategoryRanks = testRuntime.exports.fetchCategoryRanks as (handle: string) => Promise<Array<Record<string, unknown>>>;
+  assert.deepEqual(await fetchCategoryRanks("ada"), [
+    { category: "coding", rank: 2, of: 2, usd: 0, ops: 5 },
+    { category: "image", rank: 3, of: 3, usd: 0, ops: 10 },
+  ]);
+});
+
+test("only a viber who shares cost carries an amount; on the spend board they lead and the rest follow by operations", async () => {
+  const testRuntime = runtime(["ADA"]);
+  const fetchLeaderboard = testRuntime.exports.fetchLeaderboard as (filters: unknown) => Promise<Array<Record<string, unknown>>>;
+  const bySpend = await fetchLeaderboard({ category: "all", sort: "usd" });
+  assert.deepEqual(bySpend.map((row) => [row.rank, row.handle, row.totalUsd, row.costHidden]), [
+    [1, "ada", 265, false],
+    [2, "LegacyViber", 0, true],
+    [3, "bob", 0, true],
+  ]);
+  const byOps = await fetchLeaderboard({ category: "all", sort: "ops" });
+  assert.deepEqual(byOps.map((row) => [row.handle, row.totalUsd]), [["LegacyViber", 0], ["bob", 0], ["ada", 265]]);
+});
+
+test("the loaded list is plain data, so it can be cached, and the global rank is the operations rank", async () => {
+  const testRuntime = runtime();
+  const fetchLatestEntries = testRuntime.exports.fetchLatestEntries as () => Promise<unknown[]>;
+  const globalRankFrom = testRuntime.exports.globalRankFrom as (entries: unknown[], handle: string) => number | null;
+  const leaderboardFrom = testRuntime.exports.leaderboardFrom as (entries: unknown[], filters: unknown, cost: Set<string>) => Array<Record<string, unknown>>;
+  const entries = await fetchLatestEntries();
+  const revived = JSON.parse(JSON.stringify(entries)) as unknown[];
+  assert.deepEqual(revived, entries, "no Map or Set in the list");
+  assert.equal(globalRankFrom(revived, "ADA"), 3);
+  assert.equal(globalRankFrom(revived, "LegacyViber"), 1);
+  assert.equal(globalRankFrom(revived, "nobody"), null);
+  assert.deepEqual(
+    leaderboardFrom(revived, { category: "image", sort: "ops" }, new Set(["bob"])).map((row) => [row.handle, row.totalUsd, row.modelCount]),
+    [["LegacyViber", 0, 1], ["bob", 40, 0], ["ada", 0, 1]],
+  );
+});
+
+test("a visibility function that fails is treated as nobody sharing, and it is reported", async () => {
+  const breadcrumbs: string[] = [];
+  const mock = mockSupabaseReturning({
+    vibetracker_submissions: { data: submissions, error: null },
+    vibetracker_public_identities: { data: identities, error: null },
+    "rpc:vibetracker_cost_public_handles": { data: null, error: { message: "boom", code: "XX000" } },
+  });
+  const projectRequire = createRequire(import.meta.url);
+  const ts = projectRequire("typescript");
+  const source = ts.transpileModule(leaderboardDataSource, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText;
+  const loaded = { exports: {} as Record<string, unknown> };
+  new Function("require", "exports", "module", source)((id: string) => {
+    if (id === "./supabase") return { supabaseServer: () => mock.client };
+    return { createConsoleTelemetry: () => ({ captureError() {}, addBreadcrumb(event: string) { breadcrumbs.push(event); } }) };
+  }, loaded.exports, loaded);
+  const rows = await (loaded.exports.fetchLeaderboard as (filters: unknown) => Promise<Array<Record<string, unknown>>>)({ category: "all", sort: "usd" });
+  assert.ok(rows.every((row) => row.costHidden === true && row.totalUsd === 0));
+  assert.deepEqual(breadcrumbs, ["leaderboard.cost-public.fallback"]);
 });

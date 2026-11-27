@@ -242,20 +242,6 @@ async function agentsFor(submissionId: string): Promise<ProfileView["agents"]> {
   }).filter((row) => row.agent.length > 0);
 }
 
-// The viber's position on the public board for their tier — a "#N global rank" like the C0VIBE
-// profile. Ranked by total_usd within the same trust tier; null when the handle isn't on a board.
-async function rankFor(handle: string, tier: string): Promise<number | null> {
-  const view = tier === "verified" ? "vibetracker_leaderboard_attested" : "vibetracker_leaderboard_self_reported";
-  const { data, error } = await supabaseServer()
-    .from(view).select("handle,total_usd").order("total_usd", { ascending: false }).limit(500);
-  if (error) {
-    reportOptionalFallback("profile.rank.fallback", error);
-    return null;
-  }
-  const idx = (data ?? []).findIndex((row) => (row as { handle?: string }).handle === handle);
-  return idx >= 0 ? idx + 1 : null;
-}
-
 async function providerModelsFor(submissionId: string): Promise<ProfileView["providerModels"]> {
   const { data, error } = await supabaseServer()
     .from("vibetracker_submission_provider_models")
@@ -387,7 +373,6 @@ export async function getProfile(handle: string): Promise<ProfileView | null> {
     const trustSignals = latest ? await trustSignalsFor(latest.id) : [];
     const tokenBreakdown = latest ? await tokenBreakdownFor(latest.id) : [];
     const agents = latest ? await agentsFor(latest.id) : [];
-    const rank = latest ? await rankFor(identity?.canonical_handle ?? h?.handle ?? handle, latest.tier) : null;
 
     return {
       handle: identity?.canonical_handle ?? h?.handle ?? handle,
@@ -416,7 +401,9 @@ export async function getProfile(handle: string): Promise<ProfileView | null> {
       orchestration: normalizeOrchestration((latest as { orchestration?: unknown } | null)?.orchestration),
       tokenBreakdown,
       agents,
-      rank,
+      // Filled in by lib/profile-public from the default (operations) board. It used to be read
+      // here from a view ordered by spend, which would rank on an amount the owner may not share.
+      rank: null,
     };
   } catch (error) {
     telemetry.captureError(error, {

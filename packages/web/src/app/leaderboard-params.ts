@@ -22,7 +22,8 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 
 /**
  * Parse the shareable URL (?cat=music&sort=ops) into the planner's LeaderboardFilters.
- * Unknown / missing params fall back to the "all" board sorted by spend — never an error.
+ * Unknown / missing params fall back to the "all" board sorted by operations, never an error.
+ * Operations is the default since 2026-11-27: cost is opt-in, so spend cannot rank everyone.
  */
 export function parseLeaderboardFilters(searchParams: SearchParams): LeaderboardFilters {
   const catRaw = (firstParam(searchParams.cat) ?? "").toLowerCase();
@@ -30,7 +31,7 @@ export function parseLeaderboardFilters(searchParams: SearchParams): Leaderboard
   const category: LeaderboardCategory = (LEADERBOARD_CATEGORIES as readonly string[]).includes(catRaw)
     ? (catRaw as LeaderboardCategory)
     : "all";
-  const sort: LeaderboardSort = sortRaw === "ops" ? "ops" : "usd";
+  const sort: LeaderboardSort = sortRaw === "usd" ? "usd" : "ops";
   return { category, sort };
 }
 
@@ -52,7 +53,7 @@ export async function loadBoard(
 export function boardHref(category: LeaderboardCategory, sort: LeaderboardSort): string {
   const parts: string[] = [];
   if (category !== "all") parts.push(`cat=${category}`);
-  if (sort !== "usd") parts.push(`sort=${sort}`);
+  if (sort !== "ops") parts.push(`sort=${sort}`);
   return parts.length ? `/?${parts.join("&")}` : "/";
 }
 

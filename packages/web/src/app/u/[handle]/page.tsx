@@ -38,7 +38,7 @@ import { TokenBreakdown, Delegation } from "./profile-tokens";
 import { OrchestrationHours } from "./profile-orchestration";
 import { ViberIdentity } from "./profile-identity";
 import { ProfileRankings } from "./profile-rankings";
-import { fetchCategoryRanks } from "../../../lib/leaderboard-data";
+import { fetchCategoryRanks } from "../../../lib/leaderboard-cached";
 import { InfographicBoard } from "./profile-board";
 import { ToolbarDock } from "./profile-toolbar";
 import { SkillSignals } from "./profile-signals";

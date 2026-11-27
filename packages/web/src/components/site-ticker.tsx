@@ -6,48 +6,40 @@
 import { supabaseServer } from "../lib/supabase";
 import { createConsoleTelemetry } from "../../../core/src/telemetry";
 import { CLI_RUNNER } from "../lib/cli-command.ts";
+import { fetchBoardFacts } from "../lib/leaderboard-cached";
+import { t } from "../lib/i18n";
 
 const telemetry = createConsoleTelemetry();
 
+// No dollar amount appears in the ticker. Cost is each viber's to share (it is hidden by
+// default), and with a handful of vibers on the board even a site-wide total would give one
+// person's spend away. The board leader is named by operations, the measure everyone is ranked on.
 interface TickerFacts {
   leaderHandle: string;
-  leaderUsd: number;
+  leaderOps: number;
   vibers: number;
-  totalUsd: number;
   totalTokens: number;
 }
 
-function fmtUsd(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)}K`;
-  return `$${Math.round(n)}`;
-}
-
-function fmtTokens(n: number): string {
+function fmtCount(n: number): string {
   if (n >= 1e12) return `${(n / 1e12).toFixed(1)}T`;
   if (n >= 1e9) return `${(n / 1e9).toFixed(1)}B`;
-  if (n >= 1e6) return `${Math.round(n / 1e6)}M`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
   return String(Math.round(n));
 }
 
 async function tickerFacts(): Promise<TickerFacts | null> {
   try {
-    const sb = supabaseServer();
-    const [{ data: rows, error }, { data: tokenRows, error: tokenError }] = await Promise.all([
-      sb.from("vibetracker_leaderboard_self_reported")
-        .select("handle,total_usd")
-        .order("total_usd", { ascending: false })
-        .limit(500),
-      sb.from("vibetracker_submissions")
+    const [board, { data: tokenRows, error: tokenError }] = await Promise.all([
+      fetchBoardFacts(),
+      supabaseServer().from("vibetracker_submissions")
         .select("handle,total_tokens,created_at")
         .not("total_tokens", "is", null)
         .order("created_at", { ascending: false })
         .limit(500),
     ]);
-    if (error || !rows?.length) {
-      if (error) telemetry.addBreadcrumb("web.ticker.leaderboard_unavailable", { message: error.message }, "warn");
-      return null;
-    }
+    if (!board) return null;
     // one token figure per handle — the newest submission wins (rows arrive newest-first)
     const tokensByHandle = new Map<string, number>();
     if (tokenError) {
@@ -58,13 +50,9 @@ async function tickerFacts(): Promise<TickerFacts | null> {
         tokensByHandle.set(row.handle, row.total_tokens);
       }
     }
-    const leaders = rows as Array<{ handle: string; total_usd: number }>;
     return {
-      leaderHandle: leaders[0].handle,
-      leaderUsd: leaders[0].total_usd,
-      vibers: leaders.length,
-      totalUsd: leaders.reduce((sum, r) => sum + (r.total_usd ?? 0), 0),
-      totalTokens: [...tokensByHandle.values()].reduce((sum, t) => sum + t, 0),
+      ...board,
+      totalTokens: [...tokensByHandle.values()].reduce((sum, tokens) => sum + tokens, 0),
     };
   } catch (err) {
     telemetry.captureError(err, { area: "web.ticker.facts", severity: "warn" });
@@ -77,11 +65,10 @@ export async function SiteTicker() {
   if (!facts) return null;
 
   const items = [
-    `${facts.leaderHandle} leads at ${fmtUsd(facts.leaderUsd)}`,
-    `run ${CLI_RUNNER} to join`,
-    `${facts.vibers} viber${facts.vibers === 1 ? "" : "s"} on the board`,
-    `${fmtUsd(facts.totalUsd)} tracked`,
-    ...(facts.totalTokens > 0 ? [`${fmtTokens(facts.totalTokens)} tokens burned`] : []),
+    t("ticker.leader", "{handle} leads with {ops} operations", { handle: facts.leaderHandle, ops: fmtCount(facts.leaderOps) }),
+    t("ticker.join", "run {cmd} to join", { cmd: CLI_RUNNER }),
+    facts.vibers === 1 ? t("ticker.vibers.one", "1 viber on the board") : t("ticker.vibers", "{n} vibers on the board", { n: facts.vibers }),
+    ...(facts.totalTokens > 0 ? [t("ticker.tokens", "{n} tokens burned", { n: fmtCount(facts.totalTokens) })] : []),
   ];
 
   const strip = (keyPrefix: string, hidden: boolean) => (

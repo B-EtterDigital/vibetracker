@@ -9,6 +9,7 @@
 import { unstable_cache } from "next/cache";
 import { createConsoleTelemetry } from "../../../core/src/telemetry";
 import { getProfile, type ProfileView } from "./data";
+import { fetchGlobalRank } from "./leaderboard-cached";
 import { redactForViewer } from "./profile-redact";
 import { resolveVisibility, type ResolvedVisibility } from "./profile-visibility";
 import { supabaseServer } from "./supabase";
@@ -39,8 +40,20 @@ const cachedPublicVisibility = unstable_cache(
   { revalidate: 60 },
 );
 
+// The rank is the handle's position on the default public board (operations), read from the
+// same cached list the board itself uses. A failed read leaves the rank out; it never fails a page.
 export async function loadProfileRows(handle: string): Promise<ProfileView | null> {
-  return cachedProfile(handle);
+  const profile = await cachedProfile(handle);
+  if (!profile) return null;
+  try {
+    return { ...profile, rank: await fetchGlobalRank(profile.handle) };
+  } catch (error) {
+    telemetry.addBreadcrumb("profile.rank.fallback", {
+      area: "web.profile.optional-data",
+      message: error instanceof Error ? error.message : String(error),
+    }, "warn");
+    return { ...profile, rank: null };
+  }
 }
 
 export async function loadVisibility(handle: string, pass: string | null): Promise<ResolvedVisibility> {

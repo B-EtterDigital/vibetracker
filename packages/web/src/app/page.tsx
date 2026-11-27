@@ -6,7 +6,7 @@
 // Resilience: the leaderboard is optional data. If fetchLeaderboard rejects, the route does NOT
 // crash — it breadcrumbs the failure (mirroring data.ts's reportOptionalFallback) and renders the
 // existing empty-board state. loadBoard(sp, fetchLeaderboard) is the injected-fetch seam.
-import { fetchLeaderboard } from "../lib/leaderboard-data";
+import { fetchLeaderboard } from "../lib/leaderboard-cached";
 import type { LeaderboardRow } from "../lib/leaderboard-contract";
 import { LeaderboardBoard } from "./home/leaderboard-board";
 import { loadBoard, parseLeaderboardFilters } from "./leaderboard-params";

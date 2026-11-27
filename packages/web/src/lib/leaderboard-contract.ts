@@ -15,6 +15,7 @@ export const LEADERBOARD_CATEGORIES = [
 ] as const;
 export type LeaderboardCategory = (typeof LEADERBOARD_CATEGORIES)[number];
 
+// "ops" is the default board. "usd" ranks the vibers who share cost; the rest follow by operations.
 export type LeaderboardSort = "usd" | "ops";
 
 export interface LeaderboardFilters {
@@ -29,7 +30,10 @@ export interface LeaderboardRow {
   displayName?: string | null;
   // ISO 3166-1 alpha-2, lowercase (e.g. "ch"); null = viber hasn't set one → render no flag
   country?: string | null;
-  totalUsd: number; // API-equivalent USD within the filter
+  totalUsd: number; // API-equivalent USD within the filter; always 0 when costHidden
+  // True when the owner has not shared cost with everyone (the default). No amount is carried
+  // or shown for this row; it is ranked by operations. Added 2026-11-27 with the visibility work.
+  costHidden?: boolean;
   totalOps: number;
   // the viber's highest-usd category (for the "all" board's info chip); null when unknown
   topCategory?: string | null;

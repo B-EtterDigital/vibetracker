@@ -17,10 +17,12 @@ import {
   rowInfoLine,
 } from "../leaderboard-params.ts";
 import type { LeaderboardFilters } from "../../lib/leaderboard-contract.ts";
+import { t } from "../../lib/i18n.ts";
 
+// Operations first: it is the default board and the one measure every viber is ranked on.
 const SORTS = [
-  { id: "usd", label: "SPEND" },
   { id: "ops", label: "OPS" },
+  { id: "usd", label: "SPEND" },
 ] as const;
 
 function FilterRail({ filters }: { filters: LeaderboardFilters }) {
@@ -89,10 +91,18 @@ function BoardRow({ row }: { row: LeaderboardRow }) {
         </span>
         {info ? <span className="vlb-info">{info}</span> : null}
       </span>
-      <span className="vlb-figures">
-        <b className="vlb-usd">{formatBoardUsd(row.totalUsd)}</b>
-        <span className="vlb-ops">{formatCompactInt(row.totalOps)} ops</span>
-      </span>
+      {/* Cost is the owner's to share. A row without it leads with operations and says so. */}
+      {row.costHidden ? (
+        <span className="vlb-figures">
+          <b className="vlb-usd">{formatCompactInt(row.totalOps)} ops</b>
+          <span className="vlb-ops">{t("board.row.costHidden", "cost not shared")}</span>
+        </span>
+      ) : (
+        <span className="vlb-figures">
+          <b className="vlb-usd">{formatBoardUsd(row.totalUsd)}</b>
+          <span className="vlb-ops">{formatCompactInt(row.totalOps)} ops</span>
+        </span>
+      )}
     </a>
   );
 }
@@ -110,7 +120,7 @@ export function LeaderboardBoard({
         <p className="vlb-eyebrow">PUBLIC AI USAGE LEDGER</p>
         <h1 id="vlb-title">VibeUsage</h1>
         <p className="vlb-dek">
-          Who spends the most on AI — filtered by discipline, ranked by spend or operations.
+          {t("board.dek", "Who does the most with AI, by discipline. Ranked by operations; spend appears only where a viber shares it.")}
         </p>
       </header>
 
