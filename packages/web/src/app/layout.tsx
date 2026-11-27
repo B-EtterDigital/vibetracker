@@ -7,6 +7,7 @@ import { AccountControl } from "../components/account-control";
 import { OperatorMenu } from "../components/operator-menu";
 import { SiteTicker } from "../components/site-ticker";
 import { CLI_RUNNER } from "../lib/cli-command.ts";
+import { t } from "../lib/i18n.ts";
 
 const displayFont = Space_Grotesk({
   subsets: ["latin"],
@@ -21,9 +22,11 @@ const dataFont = IBM_Plex_Mono({
   display: "swap",
 });
 
+// The board ranks by operations, and a viber's spend appears only where they share it, so the
+// site no longer introduces itself as a spend ranking.
 export const metadata = {
-  title: "VibeUsage — the universal AI-spend leaderboard",
-  description: "Who spends the most on AI? Coding, image, video, music, audio, 3D, local models, and global providers — one board. Powered by VibeTRACKER.",
+  title: t("site.title", "VibeUsage: the universal AI usage leaderboard"),
+  description: t("site.description", "Who does the most with AI? Coding, image, video, music, audio, 3D, local models and global providers on one board. Spend shows only where a viber shares it. Powered by VibeTRACKER."),
   metadataBase: new URL("https://vibeusage.c0vibe.app"),
 };
 
