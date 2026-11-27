@@ -126,3 +126,16 @@ record the exact commit. The Netlify platform lock is retired — the fast-forwa
 it. `scripts/deploy-web.mjs` is BREAK-GLASS for the cron watchdog only (auto-restore on stale
 production; works on dirty trees, still refuses snapshot trees). Raw `netlify deploy` remains
 forbidden.
+
+### After the publish: real assets are checked (2026-11-27)
+The guard's stamp check proves whose deploy is live, not that a browser can use it. On 2026-08-30
+a deploy published the raw `.next` folder: the stamp matched, the guard said VERIFIED, and every
+stylesheet, script and font returned 404 for 89 days, with the server build files publicly
+downloadable. The deploy command in `sma.deploy.json` now runs `scripts/verify-live-assets.mjs`
+right after the publish. It fetches real pages, requires every `/_next/static` asset they
+reference to answer 200 with the right content type, and requires that raw build files are not
+served. A miss fails the deploy step with what to do next. The build also installs from the
+lockfile first (`netlify.toml`), so a canonical tree with stale `node_modules` cannot ship or
+fail on a missing package. T3 Code shells override `XDG_CONFIG_HOME`, which hides the
+Netlify CLI's login: from such a shell run the guard as
+`XDG_CONFIG_HOME=$HOME/.config node tools/sma-deploy-guard.mjs --why "..."`.

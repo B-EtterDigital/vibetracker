@@ -1,5 +1,7 @@
 [build]
-command = "pnpm --filter @vibetracker/web... run build"
+# Install from the lockfile first: on 2026-11-27 the canonical tree had not been installed since
+# July, so a dependency added in August was missing and the build could not succeed there.
+command = "pnpm install --frozen-lockfile --prefer-offline && pnpm --filter @vibetracker/web... run build"
 publish = "packages/web/.next"
 
 [[plugins]]
