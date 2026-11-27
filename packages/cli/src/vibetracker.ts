@@ -33,6 +33,13 @@ import { createInterface } from "node:readline/promises";
 import { loadConfig, saveConfig, resolveCreds, storeProviderCreds, clearProviderCreds, storeToken, clearToken, CRED_FIELDS, CONFIG_PATH } from "./config.ts";
 import { renderTotal } from "./commands/total.ts";
 import { renderStats } from "./commands/stats.ts";
+import {
+  runUniversalByok,
+  runUniversalDoctor,
+  runUniversalLiveProbe,
+  runUniversalStats,
+  runUniversalWatch,
+} from "./commands/universal-cli.ts";
 import { renderProfileHtml } from "./profile.ts";
 import { collectTrustSignals, createCreatorActivityTrustSignal, loadManualTrustSignals, saveManualTrustSignal, trustSignalSummary } from "./trust-signals.ts";
 import { buildUsageAudit, renderUsageAudit } from "./audit.ts";
@@ -173,7 +180,11 @@ const USAGE = [
   "  connect <provider> | disconnect <provider> | keys",
   "  demo | showcase | tour [--compact] [--html --out path]",
   "  badge | poster [--out path] [--handle h] [--stdout] [--markdown]",
-  "  doctor | health | status [--compact]",
+  "  stats | dashboard [--sort cost|usage|recent] [--category chat|media|audio|utility|cli] [--provider a,b] [--since 7d|30d|90d|all] [--json|--csv] [--no-color]",
+  "  byok [--category chat|media|audio|utility] [--provider a,b] [--configured] [--json|--csv] [--no-color]   all 37 C0X BYOK providers",
+  "  live [--provider a,b] [--category c] [--all] [--timeout ms] [--json|--csv] [--no-color]   opt-in read-only live BYOK balance probe",
+  "  watch [--interval 5] [--once] [--sort cost|usage|recent] [--category c] [--since 30d] [--no-color]   auto-refreshing dashboard",
+  "  doctor | health | status [--json] [--no-color] [--compact]   deep local CLI + C0VIBE ledger + 37 BYOK audit",
   "  surprises [--provider a,b] [--static] [--html --out path]   safe scan-reel preview",
   "  cockpit | commands [--html --out path]   static local command cockpit",
   "  studio [--provider a,b] [--out dir] [--open]   static offline GUI studio pack",
@@ -631,7 +642,7 @@ function parseFilters(argv: string[]): RecordFilter {
     providers = providers ? providers.filter((p) => inDomain.includes(p)) : inDomain;
   }
   return {
-    from: since ? parseSince(since) : flag(argv, "--from"),
+    from: since && since.toLowerCase() !== "all" ? parseSince(since) : flag(argv, "--from"),
     to: flag(argv, "--to"),
     providers,
     categories: multi(argv, "--category") as Category[] | undefined,
@@ -849,8 +860,28 @@ async function serveBridgeOnFreePort(requestedPort: number | null, ctx: AdapterC
 
 async function main() {
   const argv = process.argv.slice(2);
-  // First run (no config yet) → onboarding wizard; otherwise → your totals.
-  const cmd = argv[0] ?? (existsSync(CONFIG_PATH) ? "total" : "init");
+  const firstArg = argv[0];
+  const isFlagOnly = !firstArg || (firstArg.startsWith("-") && firstArg !== "-h" && firstArg !== "--help");
+  const cmd = argv.includes("--byok") && isFlagOnly
+    ? "byok"
+    : argv.includes("--live") && isFlagOnly
+      ? "live"
+      : isFlagOnly
+        ? "stats"
+        : firstArg;
+
+  const universalEnv = {
+    storePath: STORE,
+    configPath: CONFIG_PATH,
+    loadConfigSafe: () => {
+      try {
+        return { config: loadConfig(), valid: true };
+      } catch (err) {
+        return { config: { enabled: [] }, valid: false, error: (err as Error).message };
+      }
+    },
+    resolveVtCreds: (id: string, cfg?: ReturnType<typeof loadConfig>) => resolveCreds(id, cfg),
+  };
   // Quiet telemetry for a clean UI: surface real errors, suppress info breadcrumbs.
   const ctx = {
     getSecret: async () => undefined,
@@ -902,6 +933,10 @@ async function main() {
   }
 
   if (cmd === "doctor" || cmd === "health" || cmd === "status") {
+    if (!argv.includes("--classic") && !argv.includes("--compact")) {
+      console.log(runUniversalDoctor(argv, universalEnv));
+      return;
+    }
     const cfgState = (() => {
       try {
         return { config: loadConfig(), valid: true };
@@ -1272,6 +1307,25 @@ async function main() {
     console.log(`  ${ok("✓")} mission control → ${dim(result.path)}`);
     console.log(`  ${dim("static HTML; ledger read-only, no usage writes, no uploads, no scripts")}`);
     if (result.open) openBrowser(result.path);
+    return;
+  }
+
+  if (cmd === "byok") {
+    if (argv.includes("--live")) {
+      console.log(await runUniversalLiveProbe(argv, universalEnv));
+      return;
+    }
+    console.log(runUniversalByok(argv, universalEnv));
+    return;
+  }
+
+  if (cmd === "live" && !(argv.includes("--no-trust") || argv.includes("--once") || argv.includes("--interval") || argv.includes("--budget") || argv.includes("--console"))) {
+    console.log(await runUniversalLiveProbe(argv, universalEnv));
+    return;
+  }
+
+  if (cmd === "watch" && !argv.includes("--classic") && !argv.includes("--no-trust") && !argv.includes("--budget")) {
+    await runUniversalWatch(argv, universalEnv);
     return;
   }
 
@@ -2448,11 +2502,15 @@ async function main() {
     return;
   }
 
-  if (cmd === "stats") {
-    const records = filterRecords(readRecords(STORE), parseFilters(argv));
-    if (argv.includes("--json")) { console.log(JSON.stringify(computeStats(records), null, 2)); return; }
-    if (!records.length) { console.log(emptyUsageState("NO MATCHING USAGE", "No records match those filters. Widen the filters or create a first record.")); return; }
-    console.log(renderStats(computeStats(records)));
+  if (cmd === "stats" || cmd === "dashboard") {
+    if (argv.includes("--classic")) {
+      const records = filterRecords(readRecords(STORE), parseFilters(argv));
+      if (argv.includes("--json")) { console.log(JSON.stringify(computeStats(records), null, 2)); return; }
+      if (!records.length) { console.log(emptyUsageState("NO MATCHING USAGE", "No records match those filters. Widen the filters or create a first record.")); return; }
+      console.log(renderStats(computeStats(records)));
+      return;
+    }
+    console.log(runUniversalStats(argv, universalEnv));
     return;
   }
 
