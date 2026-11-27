@@ -11,7 +11,7 @@ import { createConsoleTelemetry } from "../../../core/src/telemetry";
 import { getProfile, type ProfileView } from "./data";
 import { fetchGlobalRank } from "./leaderboard-cached";
 import { redactForViewer } from "./profile-redact";
-import { resolveVisibility, type ResolvedVisibility } from "./profile-visibility";
+import { closedResolution, resolveVisibility, type ResolvedVisibility } from "./profile-visibility";
 import { supabaseServer } from "./supabase";
 
 const telemetry = createConsoleTelemetry();
@@ -34,8 +34,15 @@ async function askResolver(handle: string, pass: string | null): Promise<Resolve
   );
 }
 
+// A failed lookup is never kept. Throwing here leaves the last good answer in the cache (it goes
+// on being served) and makes the next request ask again; only an answer from the store, or the
+// defaults while the store is not installed, is cached.
 const cachedPublicVisibility = unstable_cache(
-  async (handle: string) => askResolver(handle, null),
+  async (handle: string) => {
+    const answer = await askResolver(handle, null);
+    if (answer.source === "closed") throw new Error("visibility lookup failed");
+    return answer;
+  },
   ["vibeusage-visibility-public-v1"],
   { revalidate: 60 },
 );
@@ -57,7 +64,17 @@ export async function loadProfileRows(handle: string): Promise<ProfileView | nul
 }
 
 export async function loadVisibility(handle: string, pass: string | null): Promise<ResolvedVisibility> {
-  return pass ? askResolver(handle, pass) : cachedPublicVisibility(handle.toLowerCase());
+  if (pass) return askResolver(handle, pass);
+  try {
+    return await cachedPublicVisibility(handle.toLowerCase());
+  } catch (error) {
+    // No earlier answer to serve and the store could not be read: show nothing for now.
+    telemetry.addBreadcrumb("profile.visibility.unavailable", {
+      area: "web.profile.visibility",
+      message: error instanceof Error ? error.message : String(error),
+    }, "warn");
+    return closedResolution();
+  }
 }
 
 // For every route except the profile page: the public view, already redacted. Null when the

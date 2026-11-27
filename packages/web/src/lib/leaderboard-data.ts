@@ -1,5 +1,6 @@
 import { createConsoleTelemetry } from "../../../core/src/telemetry";
 import { supabaseServer } from "./supabase";
+import { storeFunctionMissing } from "./store-missing";
 import type {
   CategoryRank,
   LeaderboardCategory,
@@ -57,10 +58,17 @@ export interface LatestEntry {
   modelCounts: Partial<Record<ConcreteCategory, number>>;
 }
 
-// The handles (lower case) whose owner shares cost with everyone. Cost is opt-in: a handle that
-// is not in this set never has a dollar amount shown on a board, the ticker or a rank card.
-export type CostPublic = ReadonlySet<string>;
-export const COST_PUBLIC_NONE: CostPublic = new Set<string>();
+// What the public board may show, per handle (lower case), as the visibility store answers it.
+//   costPublic: the owner shares cost with everyone. Cost is opt-in: a handle outside this set
+//               never has a dollar amount on a board, the ticker or a rank card.
+//   unlisted:   the owner hides the rank or the whole profile. The handle is on no public board,
+//               is not counted by the ticker and takes no rank from anyone else.
+// A handle in neither set has the defaults: cost hidden, listed.
+export interface BoardVisibility {
+  costPublic: ReadonlySet<string>;
+  unlisted: ReadonlySet<string>;
+}
+export const BOARD_DEFAULTS: BoardVisibility = { costPublic: new Set<string>(), unlisted: new Set<string>() };
 
 function records(value: unknown): Array<Record<string, unknown>> {
   return Array.isArray(value)
@@ -101,31 +109,39 @@ function queryFailure(area: string, error: QueryError): Error {
   return failure;
 }
 
-// Asks the visibility store who shares cost publicly. The function is part of the visibility
-// migration owned by C0X; until it exists, or when it fails, nobody does (the documented default).
-export async function fetchCostPublicHandles(): Promise<CostPublic> {
-  try {
-    const { data, error } = await supabaseServer().rpc("vibetracker_cost_public_handles");
-    if (error) {
-      telemetry.addBreadcrumb("leaderboard.cost-public.fallback", {
-        area: "web.leaderboard-data.visibility",
-        code: error.code ?? "unknown",
-        message: error.message,
-      }, "warn");
-      return COST_PUBLIC_NONE;
-    }
-    const handles = (Array.isArray(data) ? data : [])
-      .map((row) => normalizeHandle(typeof row === "string" ? row : (row as { handle?: unknown } | null)?.handle))
-      .filter(Boolean);
-    return new Set(handles);
-  } catch (error) {
-    telemetry.addBreadcrumb("leaderboard.cost-public.fallback", {
+// Asks the visibility store what the public board may show. Contract (migration owned by C0X):
+//
+//   vibetracker_board_visibility() returns table(handle text, cost_public boolean, listed boolean)
+//     cost_public = the effective audience of cost_value is "everyone"
+//     listed      = the effective audience of leaderboard_rank is "everyone"
+//     (effective = capped by profile_public). Rows at the default may be left out.
+//
+// While the store is not installed nobody has saved a choice, so the defaults apply. A store that
+// is installed and fails is an error: the caller shows no board rather than guess who is hidden.
+export async function fetchBoardVisibility(): Promise<BoardVisibility> {
+  const { data, error } = await supabaseServer().rpc("vibetracker_board_visibility");
+  if (error) {
+    if (!storeFunctionMissing(error)) throw queryFailure("leaderboard visibility", error);
+    telemetry.addBreadcrumb("leaderboard.visibility.defaults", {
       area: "web.leaderboard-data.visibility",
-      code: "threw",
-      message: error instanceof Error ? error.message : String(error),
-    }, "warn");
-    return COST_PUBLIC_NONE;
+      code: error.code ?? "unknown",
+      message: error.message,
+    }, "info");
+    return BOARD_DEFAULTS;
   }
+  if (!Array.isArray(data)) {
+    throw queryFailure("leaderboard visibility", { message: "the store returned an unreadable answer", code: "bad_shape" });
+  }
+  const costPublic = new Set<string>();
+  const unlisted = new Set<string>();
+  for (const row of records(data)) {
+    const handle = normalizeHandle(row.handle);
+    if (!handle) continue;
+    // Read strictly: only an explicit true shares cost or lists a handle, so a bad row hides more.
+    if (row.cost_public === true) costPublic.add(handle);
+    if (row.listed !== true) unlisted.add(handle);
+  }
+  return { costPublic, unlisted };
 }
 
 export async function fetchLatestEntries(): Promise<LatestEntry[]> {
@@ -238,7 +254,7 @@ export async function fetchLatestEntries(): Promise<LatestEntry[]> {
   });
 }
 
-function rowFor(entry: LatestEntry, selected: LeaderboardCategory, costPublic: CostPublic): LeaderboardRow {
+function rowFor(entry: LatestEntry, selected: LeaderboardCategory, costPublic: ReadonlySet<string>): LeaderboardRow {
   // The all board sums provider-daily rows across categories so its totals equal the category parts.
   const totals = selected === "all"
     ? entry.allTotals
@@ -266,11 +282,23 @@ function rowFor(entry: LatestEntry, selected: LeaderboardCategory, costPublic: C
 
 // Sorting by spend ranks the vibers who share cost; everyone else follows in order of operations,
 // because their amount reads as zero here. Sorting by operations treats everyone alike.
-function rankedRows(entries: readonly LatestEntry[], selected: LeaderboardCategory, sort: LeaderboardSort, costPublic: CostPublic): LeaderboardRow[] {
+// An unlisted handle is left out before ranking, so it takes no position from anyone. `keep`
+// names one handle that is counted anyway: the viber whose own placement is being worked out.
+function rankedRows(
+  entries: readonly LatestEntry[],
+  selected: LeaderboardCategory,
+  sort: LeaderboardSort,
+  visibility: BoardVisibility,
+  keep = "",
+): LeaderboardRow[] {
   const metric = sort === "ops" ? "totalOps" : "totalUsd";
   const alternate = sort === "ops" ? "totalUsd" : "totalOps";
   return entries
-    .map((entry) => rowFor(entry, selected, costPublic))
+    .filter((entry) => {
+      const handle = normalizeHandle(entry.handle);
+      return !visibility.unlisted.has(handle) || handle === keep;
+    })
+    .map((entry) => rowFor(entry, selected, visibility.costPublic))
     .filter((row) => selected === "all" || row.totalOps > 0 || row.totalUsd > 0)
     .sort((a, b) => b[metric] - a[metric] || b[alternate] - a[alternate] || a.handle.localeCompare(b.handle))
     .map((row, index) => ({ ...row, rank: index + 1 }));
@@ -278,20 +306,22 @@ function rankedRows(entries: readonly LatestEntry[], selected: LeaderboardCatego
 
 // ---- pure composers: the same answers from an already loaded list ---------------------------
 
-export function leaderboardFrom(entries: readonly LatestEntry[], filters: LeaderboardFilters, costPublic: CostPublic): LeaderboardRow[] {
+export function leaderboardFrom(entries: readonly LatestEntry[], filters: LeaderboardFilters, visibility: BoardVisibility): LeaderboardRow[] {
   const limit = filters.limit === undefined
     ? 100
     : Number.isFinite(filters.limit) ? Math.max(0, Math.floor(filters.limit)) : 100;
-  return rankedRows(entries, filters.category, filters.sort, costPublic).slice(0, limit);
+  return rankedRows(entries, filters.category, filters.sort, visibility).slice(0, limit);
 }
 
 // A placement is the viber's position on the board every visitor sees by default: operations.
-export function categoryRanksFrom(entries: readonly LatestEntry[], handle: string, costPublic: CostPublic): CategoryRank[] {
+// The profile asks for placements only on behalf of a viewer who may see the rank (the owner, or
+// a friend the owner allowed), so the viber's own row is counted even when they are unlisted.
+export function categoryRanksFrom(entries: readonly LatestEntry[], handle: string, visibility: BoardVisibility): CategoryRank[] {
   const wanted = normalizeHandle(handle);
   if (!wanted) return [];
 
   return CATEGORY_ORDER.flatMap((selected): CategoryRank[] => {
-    const board = rankedRows(entries, selected, "ops", costPublic);
+    const board = rankedRows(entries, selected, "ops", visibility, wanted);
     const placement = board.find((row) => normalizeHandle(row.handle) === wanted && row.totalOps > 0);
     return placement ? [{
       category: selected,
@@ -303,11 +333,13 @@ export function categoryRanksFrom(entries: readonly LatestEntry[], handle: strin
   });
 }
 
-// Position on the all-disciplines board by operations, or null when the handle is not on it.
-export function globalRankFrom(entries: readonly LatestEntry[], handle: string): number | null {
+// Position on the all-disciplines board by operations, or null when the handle has no upload.
+// Counted like a placement: the viber's own row is kept, and whether a viewer may see the number
+// is decided where the profile is redacted (section leaderboard_rank).
+export function globalRankFrom(entries: readonly LatestEntry[], handle: string, visibility: BoardVisibility): number | null {
   const wanted = normalizeHandle(handle);
   if (!wanted) return null;
-  const row = rankedRows(entries, "all", "ops", COST_PUBLIC_NONE)
+  const row = rankedRows(entries, "all", "ops", visibility, wanted)
     .find((candidate) => normalizeHandle(candidate.handle) === wanted && candidate.totalOps > 0);
   return row?.rank ?? null;
 }
@@ -315,11 +347,11 @@ export function globalRankFrom(entries: readonly LatestEntry[], handle: string):
 // ---- uncached loaders (the cached ones for pages live in leaderboard-cached.ts) -------------
 
 export async function fetchLeaderboard(filters: LeaderboardFilters): Promise<LeaderboardRow[]> {
-  const [entries, costPublic] = await Promise.all([fetchLatestEntries(), fetchCostPublicHandles()]);
-  return leaderboardFrom(entries, filters, costPublic);
+  const [entries, visibility] = await Promise.all([fetchLatestEntries(), fetchBoardVisibility()]);
+  return leaderboardFrom(entries, filters, visibility);
 }
 
 export async function fetchCategoryRanks(handle: string): Promise<CategoryRank[]> {
-  const [entries, costPublic] = await Promise.all([fetchLatestEntries(), fetchCostPublicHandles()]);
-  return categoryRanksFrom(entries, handle, costPublic);
+  const [entries, visibility] = await Promise.all([fetchLatestEntries(), fetchBoardVisibility()]);
+  return categoryRanksFrom(entries, handle, visibility);
 }

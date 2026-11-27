@@ -6,6 +6,7 @@ import {
   accessFor,
   cleanPass,
   completeVisibility,
+  closedResolution,
   defaultResolution,
   effectiveAudiences,
   parseResolution,
@@ -84,16 +85,24 @@ test("module summaries keep only clean counts", () => {
   assert.equal(out.c0fleet, undefined, "a summary with nothing readable is absent, never zero");
 });
 
-test("a missing or failing resolver falls back to the defaults and reports it", async () => {
+test("a resolver that is not installed gives the defaults; one that fails or answers garbage shows nothing", async () => {
   const events: string[] = [];
   const report = (event: string) => { events.push(event); };
+  // Not installed: nobody has saved a choice, so the documented defaults are the truth.
   const missing = await resolveVisibility("Demo", null, async () => ({ data: null, error: { message: "function not found", code: "PGRST202" } }), report);
   assert.deepEqual(missing, defaultResolution());
+  // Installed and failing: an owner may have hidden the profile, so nothing is shown.
+  const failed = await resolveVisibility("demo", null, async () => ({ data: null, error: { message: "statement timeout", code: "57014" } }), report);
   const threw = await resolveVisibility("demo", null, async () => { throw new Error("network"); }, report);
-  assert.equal(threw.source, "defaults");
   const garbage = await resolveVisibility("demo", null, async () => ({ data: "nope", error: null }), report);
-  assert.equal(garbage.sections.cost_value, false);
-  assert.equal(events.length, 3);
+  for (const closed of [failed, threw, garbage]) {
+    assert.deepEqual(closed, closedResolution());
+    assert.equal(closed.source, "closed");
+    assert.ok(Object.values(closed.sections).every((visible) => visible === false));
+  }
+  assert.deepEqual(events, [
+    "profile.visibility.fallback", "profile.visibility.closed", "profile.visibility.closed", "profile.visibility.closed",
+  ]);
   let asked: unknown = null;
   const ok = await resolveVisibility("DeMo", "11111111-2222-4333-8444-555555555555", async (args) => {
     asked = args;

@@ -78,7 +78,7 @@ test("comparison participant uses authoritative provider operations instead of r
   assert.equal(leftProfile.latest?.record_count, 2);
   assert.equal(participant.identityLabel, "GITHUB VERIFIED");
   assert.equal(participant.evidenceTier, "ATTESTED");
-  assert.equal(participant.rankLabel, "#1 ON ATTESTED BOARD");
+  assert.equal(participant.rankLabel, "#1 BY OPERATIONS");
   assert.match(participant.fingerprint, /^[A-F0-9]{8}$/);
 });
 

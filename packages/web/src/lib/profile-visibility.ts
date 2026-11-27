@@ -11,10 +11,13 @@
 //     }
 //
 // The web never reads the stored map. It asks the resolver what this viewer may see and strips
-// everything else on the server, so a hidden section cannot reach the browser. Until the resolver
-// exists, or when it fails, the documented defaults apply at the public tier (fail closed).
+// everything else on the server, so a hidden section cannot reach the browser. While the resolver
+// is not installed nobody has saved a choice, so the documented defaults apply at the public
+// tier. A resolver that is installed and fails, or answers something unreadable, shows nothing:
+// an owner may have hidden the profile, and a default would put it back on the web.
 
 import { t } from "./i18n.ts";
+import { storeFunctionMissing } from "./store-missing.ts";
 
 export const SECTION_KEYS = [
   "profile_public",
@@ -195,8 +198,9 @@ export interface ResolvedVisibility {
   signals: ModuleSignals;
   // Owner only: the effective audience per section, for the pill beside each block.
   audiences: VisibilityMap | null;
-  // "defaults" = the resolver was missing or failed and the documented defaults were applied.
-  source: "resolver" | "defaults" | "demo";
+  // "defaults" = the resolver is not installed, so the documented defaults were applied.
+  // "closed" = the resolver failed or could not be read; every section is hidden.
+  source: "resolver" | "defaults" | "closed" | "demo";
 }
 
 export function defaultResolution(): ResolvedVisibility {
@@ -207,6 +211,13 @@ export function defaultResolution(): ResolvedVisibility {
     audiences: null,
     source: "defaults",
   };
+}
+
+// Nothing is visible. Used when saved choices may exist and could not be read.
+export function closedResolution(): ResolvedVisibility {
+  const sections = {} as SectionAccess;
+  for (const key of SECTION_KEYS) sections[key] = false;
+  return { tier: "everyone", sections, signals: {}, audiences: null, source: "closed" };
 }
 
 // Strict reader for the resolver's answer. A missing or non-boolean section reads as hidden.
@@ -249,21 +260,25 @@ export async function resolveVisibility(
   try {
     const { data, error } = await call({ p_handle: handle.toLowerCase(), p_pass: pass });
     if (error) {
-      report("profile.visibility.fallback", { code: error.code ?? "unknown", message: error.message });
-      return defaultResolution();
+      if (storeFunctionMissing(error)) {
+        report("profile.visibility.fallback", { code: error.code ?? "unknown", message: error.message });
+        return defaultResolution();
+      }
+      report("profile.visibility.closed", { code: error.code ?? "unknown", message: error.message });
+      return closedResolution();
     }
     const parsed = parseResolution(data);
     if (!parsed) {
-      report("profile.visibility.fallback", { code: "bad_shape", message: "resolver returned an unreadable answer" });
-      return defaultResolution();
+      report("profile.visibility.closed", { code: "bad_shape", message: "resolver returned an unreadable answer" });
+      return closedResolution();
     }
     return parsed;
   } catch (error) {
-    report("profile.visibility.fallback", {
+    report("profile.visibility.closed", {
       code: "threw",
       message: error instanceof Error ? error.message : String(error),
     });
-    return defaultResolution();
+    return closedResolution();
   }
 }
 

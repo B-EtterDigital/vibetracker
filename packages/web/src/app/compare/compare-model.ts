@@ -2,6 +2,7 @@ import type { ProfileView } from "../../lib/data";
 import { buildProfileBlackBoxReplay } from "../../lib/profile-proof.ts";
 import { profileOps } from "../../lib/profile-ops.ts";
 import { buildVibeScoreReceipt } from "../../lib/vibe-score.ts";
+import { t } from "../../lib/i18n.ts";
 
 export const DEFAULT_LEFT_HANDLE = "b-etterdigital";
 export const DEFAULT_RIGHT_HANDLE = "cyrill-etter";
@@ -265,7 +266,11 @@ export function buildCompareParticipant(profile: ProfileView): CompareParticipan
     profileHref: `/u/${encodeURIComponent(profile.handle)}`,
     identityLabel: identityLabel(profile),
     evidenceTier,
-    rankLabel: profile.rank && profile.rank > 0 ? `#${int(profile.rank)} ON ${evidenceTier} BOARD` : `UNRANKED ON ${evidenceTier} BOARD`,
+    // The rank is the position on the public board, which counts operations across every
+    // discipline. It is absent when the viber has no upload or does not show the rank.
+    rankLabel: profile.rank && profile.rank > 0
+      ? t("compare.rank.position", "#{rank} BY OPERATIONS", { rank: int(profile.rank) })
+      : t("compare.rank.none", "NO PUBLIC RANK"),
     publishedLabel: published(profile.latest?.created_at),
     fingerprint: proof.seal,
     operations: profileOps(profile),

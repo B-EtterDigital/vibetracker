@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { storeFunctionMissing } from "../store-missing.ts";
 
 const leaderboardDataSource = readFileSync(
   new URL("../leaderboard-data.ts", import.meta.url),
@@ -25,7 +26,7 @@ function mockSupabaseReturning(results: Record<string, QueryResult>) {
       };
       return builder;
     },
-    // The visibility store's batch answer: which handles share cost with everyone. A database
+    // The visibility store's answer for the board: who shares cost, who is listed. A database
     // without the visibility migration answers "function not found", which is today's state.
     rpc(name: string) {
       return Promise.resolve(results[`rpc:${name}`] ?? {
@@ -37,7 +38,10 @@ function mockSupabaseReturning(results: Record<string, QueryResult>) {
   return { client, calls };
 }
 
-function loadLeaderboardData(supabaseServer: () => unknown) {
+type TelemetryStub = { captureError(error?: unknown): void; addBreadcrumb(event: string): void };
+const QUIET: TelemetryStub = { captureError() {}, addBreadcrumb() {} };
+
+function loadLeaderboardData(supabaseServer: () => unknown, telemetry: TelemetryStub = QUIET) {
   const projectRequire = createRequire(import.meta.url);
   const ts = projectRequire("typescript");
   const source = ts.transpileModule(leaderboardDataSource, {
@@ -50,9 +54,8 @@ function loadLeaderboardData(supabaseServer: () => unknown) {
   const loaded = { exports: {} as Record<string, unknown> };
   const stubRequire = (id: string) => {
     if (id === "./supabase") return { supabaseServer };
-    if (id === "../../../core/src/telemetry") {
-      return { createConsoleTelemetry: () => ({ captureError() {}, addBreadcrumb() {} }) };
-    }
+    if (id === "../../../core/src/telemetry") return { createConsoleTelemetry: () => telemetry };
+    if (id === "./store-missing") return { storeFunctionMissing };
     throw new Error(`unexpected leaderboard-data import: ${id}`);
   };
   new Function("require", "exports", "module", source)(stubRequire, loaded.exports, loaded);
@@ -136,16 +139,19 @@ const submissions = [
   },
 ];
 
-// costPublic: the handles that share cost with everyone. Omitted = the function does not exist.
-const EVERYONE_SHARES = ["ada", "bob", "legacyviber"];
-function runtime(costPublic?: string[]) {
+// board: the store's rows (handle, cost_public, listed). Omitted = the function does not exist.
+type BoardRow = { handle: string; cost_public?: boolean; listed?: boolean };
+const shares = (handle: string): BoardRow => ({ handle, cost_public: true, listed: true });
+const EVERYONE_SHARES = ["ada", "bob", "legacyviber"].map(shares);
+function runtime(board?: BoardRow[], telemetry: TelemetryStub = QUIET) {
   const mock = mockSupabaseReturning({
     vibetracker_submissions: { data: submissions, error: null },
     vibetracker_public_identities: { data: identities, error: null },
-    ...(costPublic ? { "rpc:vibetracker_cost_public_handles": { data: costPublic, error: null } } : {}),
+    ...(board ? { "rpc:vibetracker_board_visibility": { data: board, error: null } } : {}),
   });
-  return { ...mock, exports: loadLeaderboardData(() => mock.client) };
+  return { ...mock, exports: loadLeaderboardData(() => mock.client, telemetry) };
 }
+const visibility = (costPublic: string[] = [], unlisted: string[] = []) => ({ costPublic: new Set(costPublic), unlisted: new Set(unlisted) });
 
 test("fetchLeaderboard uses latest aggregate rows, filters categories, changes sort, and passes country/legacy rows", async () => {
   const allRuntime = runtime(EVERYONE_SHARES);
@@ -237,7 +243,7 @@ test("without the visibility function nobody shares cost: no amount on any row, 
 });
 
 test("only a viber who shares cost carries an amount; on the spend board they lead and the rest follow by operations", async () => {
-  const testRuntime = runtime(["ADA"]);
+  const testRuntime = runtime([shares("ADA")]);
   const fetchLeaderboard = testRuntime.exports.fetchLeaderboard as (filters: unknown) => Promise<Array<Record<string, unknown>>>;
   const bySpend = await fetchLeaderboard({ category: "all", sort: "usd" });
   assert.deepEqual(bySpend.map((row) => [row.rank, row.handle, row.totalUsd, row.costHidden]), [
@@ -252,38 +258,94 @@ test("only a viber who shares cost carries an amount; on the spend board they le
 test("the loaded list is plain data, so it can be cached, and the global rank is the operations rank", async () => {
   const testRuntime = runtime();
   const fetchLatestEntries = testRuntime.exports.fetchLatestEntries as () => Promise<unknown[]>;
-  const globalRankFrom = testRuntime.exports.globalRankFrom as (entries: unknown[], handle: string) => number | null;
-  const leaderboardFrom = testRuntime.exports.leaderboardFrom as (entries: unknown[], filters: unknown, cost: Set<string>) => Array<Record<string, unknown>>;
+  const globalRankFrom = testRuntime.exports.globalRankFrom as (entries: unknown[], handle: string, v: unknown) => number | null;
+  const leaderboardFrom = testRuntime.exports.leaderboardFrom as (entries: unknown[], filters: unknown, v: unknown) => Array<Record<string, unknown>>;
   const entries = await fetchLatestEntries();
   const revived = JSON.parse(JSON.stringify(entries)) as unknown[];
   assert.deepEqual(revived, entries, "no Map or Set in the list");
-  assert.equal(globalRankFrom(revived, "ADA"), 3);
-  assert.equal(globalRankFrom(revived, "LegacyViber"), 1);
-  assert.equal(globalRankFrom(revived, "nobody"), null);
+  assert.equal(globalRankFrom(revived, "ADA", visibility()), 3);
+  assert.equal(globalRankFrom(revived, "LegacyViber", visibility()), 1);
+  assert.equal(globalRankFrom(revived, "nobody", visibility()), null);
   assert.deepEqual(
-    leaderboardFrom(revived, { category: "image", sort: "ops" }, new Set(["bob"])).map((row) => [row.handle, row.totalUsd, row.modelCount]),
+    leaderboardFrom(revived, { category: "image", sort: "ops" }, visibility(["bob"])).map((row) => [row.handle, row.totalUsd, row.modelCount]),
     [["LegacyViber", 0, 1], ["bob", 40, 0], ["ada", 0, 1]],
   );
 });
 
-test("a visibility function that fails is treated as nobody sharing, and it is reported", async () => {
-  const breadcrumbs: string[] = [];
+test("a store that is installed and fails rejects the board; nothing is guessed and it is reported", async () => {
+  const captured: unknown[] = [];
+  const telemetry: TelemetryStub = { captureError(error) { captured.push(error); }, addBreadcrumb() {} };
   const mock = mockSupabaseReturning({
     vibetracker_submissions: { data: submissions, error: null },
     vibetracker_public_identities: { data: identities, error: null },
-    "rpc:vibetracker_cost_public_handles": { data: null, error: { message: "boom", code: "XX000" } },
+    "rpc:vibetracker_board_visibility": { data: null, error: { message: "canceling statement due to statement timeout", code: "57014" } },
   });
-  const projectRequire = createRequire(import.meta.url);
-  const ts = projectRequire("typescript");
-  const source = ts.transpileModule(leaderboardDataSource, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} as Record<string, unknown> };
-  new Function("require", "exports", "module", source)((id: string) => {
-    if (id === "./supabase") return { supabaseServer: () => mock.client };
-    return { createConsoleTelemetry: () => ({ captureError() {}, addBreadcrumb(event: string) { breadcrumbs.push(event); } }) };
-  }, loaded.exports, loaded);
-  const rows = await (loaded.exports.fetchLeaderboard as (filters: unknown) => Promise<Array<Record<string, unknown>>>)({ category: "all", sort: "usd" });
-  assert.ok(rows.every((row) => row.costHidden === true && row.totalUsd === 0));
-  assert.deepEqual(breadcrumbs, ["leaderboard.cost-public.fallback"]);
+  const exports = loadLeaderboardData(() => mock.client, telemetry);
+  const fetchLeaderboard = exports.fetchLeaderboard as (filters: unknown) => Promise<unknown>;
+  const fetchCategoryRanks = exports.fetchCategoryRanks as (handle: string) => Promise<unknown>;
+  await assert.rejects(fetchLeaderboard({ category: "all", sort: "ops" }), /leaderboard visibility: canceling statement/);
+  await assert.rejects(fetchCategoryRanks("ada"), /leaderboard visibility/);
+  assert.equal(captured.length, 2);
+
+  // An answer that is not a list of rows is a failure too, not an empty list.
+  const garbage = mockSupabaseReturning({
+    vibetracker_submissions: { data: submissions, error: null },
+    vibetracker_public_identities: { data: identities, error: null },
+    "rpc:vibetracker_board_visibility": { data: { handle: "ada" }, error: null },
+  });
+  const garbageBoard = loadLeaderboardData(() => garbage.client).fetchLeaderboard as (filters: unknown) => Promise<unknown>;
+  await assert.rejects(garbageBoard({ category: "all", sort: "ops" }), /unreadable answer/);
+});
+
+test("the store not being installed is the documented default, said as information, never an error", async () => {
+  const events: string[] = [];
+  const captured: unknown[] = [];
+  const testRuntime = runtime(undefined, { captureError(error) { captured.push(error); }, addBreadcrumb(event) { events.push(event); } });
+  const fetchBoardVisibility = testRuntime.exports.fetchBoardVisibility as () => Promise<{ costPublic: Set<string>; unlisted: Set<string> }>;
+  const answer = await fetchBoardVisibility();
+  assert.equal(answer.costPublic.size, 0);
+  assert.equal(answer.unlisted.size, 0);
+  assert.deepEqual(events, ["leaderboard.visibility.defaults"]);
+  assert.equal(captured.length, 0);
+  assert.equal(storeFunctionMissing({ code: "42883", message: "function public.x() does not exist" }), true);
+  assert.equal(storeFunctionMissing({ message: "Could not find the function public.x in the schema cache" }), true);
+  assert.equal(storeFunctionMissing({ code: "57014", message: "statement timeout" }), false);
+  assert.equal(storeFunctionMissing({ code: "42501", message: "permission denied for function x" }), false);
+});
+
+// ---- UNLISTED (2026-11-27): hiding the rank or the whole profile takes a viber off the board ----
+
+test("an unlisted viber is on no public board and takes no rank; the others close up", async () => {
+  // LegacyViber leads on operations (72). Unlisted, bob and ada move to 1 and 2.
+  const testRuntime = runtime([{ handle: "LegacyViber", cost_public: true, listed: false }, shares("bob")]);
+  const fetchLeaderboard = testRuntime.exports.fetchLeaderboard as (filters: unknown) => Promise<Array<Record<string, unknown>>>;
+  for (const sort of ["ops", "usd"]) {
+    const all = await fetchLeaderboard({ category: "all", sort });
+    assert.deepEqual(all.map((row) => [row.rank, row.handle]), [[1, "bob"], [2, "ada"]], `sort=${sort}`);
+    assert.doesNotMatch(JSON.stringify(all), /legacyviber/i);
+  }
+  const image = await fetchLeaderboard({ category: "image", sort: "ops" });
+  assert.deepEqual(image.map((row) => [row.rank, row.handle]), [[1, "bob"], [2, "ada"]]);
+
+  // Another viber's placement no longer counts the unlisted one: ada was 3 of 3 on image.
+  const fetchCategoryRanks = testRuntime.exports.fetchCategoryRanks as (handle: string) => Promise<Array<Record<string, unknown>>>;
+  assert.deepEqual((await fetchCategoryRanks("ada")).map((rank) => [rank.category, rank.rank, rank.of]), [["coding", 2, 2], ["image", 2, 2]]);
+  // The unlisted viber's own placement (asked for the owner or an allowed friend) counts them in.
+  assert.deepEqual((await fetchCategoryRanks("LegacyViber")).map((rank) => [rank.category, rank.rank, rank.of]), [["image", 1, 3], ["other", 1, 1]]);
+
+  const globalRankFrom = testRuntime.exports.globalRankFrom as (entries: unknown[], handle: string, v: unknown) => number | null;
+  const entries = await (testRuntime.exports.fetchLatestEntries as () => Promise<unknown[]>)();
+  assert.equal(globalRankFrom(entries, "legacyviber", visibility([], ["legacyviber"])), 1);
+  assert.equal(globalRankFrom(entries, "bob", visibility([], ["legacyviber"])), 1);
+  assert.equal(globalRankFrom(entries, "ada", visibility([], ["legacyviber"])), 2);
+});
+
+test("a store row is read strictly: only an explicit true shares cost or lists a handle", async () => {
+  const testRuntime = runtime([
+    { handle: "ada", cost_public: "yes" as unknown as boolean, listed: true },
+    { handle: "bob", cost_public: true },
+  ]);
+  const fetchLeaderboard = testRuntime.exports.fetchLeaderboard as (filters: unknown) => Promise<Array<Record<string, unknown>>>;
+  const all = await fetchLeaderboard({ category: "all", sort: "ops" });
+  assert.deepEqual(all.map((row) => [row.handle, row.costHidden, row.totalUsd]), [["LegacyViber", true, 0], ["ada", true, 0]]);
 });
