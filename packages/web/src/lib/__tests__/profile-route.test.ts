@@ -211,6 +211,11 @@ test("profile first read compresses lifetime scale and puts current evidence bef
   // opacity, so selecting an axis could not dim the others.
   assert.match(topStyles, /\.vhex-node \{[\s\S]*?animation: vhex-fade 0\.5s ease backwards;/);
   assert.match(topStyles, /\.vhex\[data-active\] \.vhex-node:not\(\[data-on\]\) \{ opacity: 0\.4; \}/);
+  // The idle governor pauses loops only. A blanket "pause everything" rule froze entrance
+  // animations at their invisible first frame when a section opened without input.
+  const runtimeSource = readFileSync("packages/web/src/app/u/[handle]/profile-runtime.tsx", "utf8");
+  assert.match(runtimeSource, /getComputedTiming\(\)\.iterations !== Infinity\) continue;/);
+  assert.doesNotMatch(topStyles, /animation-play-state: paused !important/);
   assert.match(heroStyles, /\.vhero-banner \{[\s\S]*min-height: clamp\(420px, 62vh, 780px\)/);
   assert.match(heroStyles, /\.vhero-metrics \{[\s\S]*repeat\(4/);
   assert.match(heroStyles, /@media \(max-width: 760px\) \{[\s\S]*min-height: 260px/);

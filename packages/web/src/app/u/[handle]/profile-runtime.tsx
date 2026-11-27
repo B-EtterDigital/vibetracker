@@ -3,9 +3,13 @@
 // Two small page-level behaviours with no UI of their own.
 //
 // MotionGovernor: the one switch for every looping animation on the page. After a few seconds
-// without input, or when the tab is hidden, it sets html[data-vu-motion="idle"] and the
-// stylesheet pauses every animation. The next pointer move, key press, scroll or touch resumes
+// without input, or when the tab is hidden, it pauses each animation that repeats forever and
+// marks html[data-vu-motion="idle"]. The next pointer move, key press, scroll or touch resumes
 // them. While idle it holds no timer at all.
+//
+// Only loops are paused. A one-shot entrance animation is never touched: pausing one would leave
+// its content stuck at the first frame, invisible, if a section opened without any input (a link
+// to "#activity", for example). That was caught on the live page on 2026-11-27.
 //
 // EmbedBridge: what the page does inside C0VIBE's frame. It tells the host how tall the page is,
 // so the host can size the frame and the frame never scrolls on its own, and it follows the
@@ -25,8 +29,22 @@ export function MotionGovernor() {
     let last = performance.now();
     let timer: number | null = null;
 
+    const paused = new Set<Animation>();
+    const pauseLoops = () => {
+      for (const animation of document.getAnimations()) {
+        if (animation.playState !== "running") continue;
+        if (animation.effect?.getComputedTiming().iterations !== Infinity) continue;
+        animation.pause();
+        paused.add(animation);
+      }
+    };
+    const resumeLoops = () => {
+      for (const animation of paused) if (animation.playState === "paused") animation.play();
+      paused.clear();
+    };
     const goIdle = () => {
       root.dataset.vuMotion = "idle";
+      pauseLoops();
       if (timer !== null) { window.clearTimeout(timer); timer = null; }
     };
     const check = () => {
@@ -37,7 +55,7 @@ export function MotionGovernor() {
     const wake = () => {
       last = performance.now();
       if (document.hidden) return;
-      if (root.dataset.vuMotion !== "live") root.dataset.vuMotion = "live";
+      if (root.dataset.vuMotion !== "live") { root.dataset.vuMotion = "live"; resumeLoops(); }
       if (timer === null) timer = window.setTimeout(check, CHECK_EVERY_MS);
     };
     const onVisibility = () => { if (document.hidden) goIdle(); else wake(); };
@@ -45,12 +63,13 @@ export function MotionGovernor() {
     const events = ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "scroll"] as const;
     for (const name of events) window.addEventListener(name, wake, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
-    wake();
+    if (document.hidden) goIdle(); else wake();
 
     return () => {
       for (const name of events) window.removeEventListener(name, wake);
       document.removeEventListener("visibilitychange", onVisibility);
       if (timer !== null) window.clearTimeout(timer);
+      resumeLoops();
       delete root.dataset.vuMotion;
     };
   }, []);

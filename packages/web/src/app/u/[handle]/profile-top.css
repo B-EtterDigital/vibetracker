@@ -4,7 +4,7 @@
 
    Everything here reads its colours from the --vu-* tokens below, so dark and light are the same
    rules with different values. Motion is transform and opacity only. Anything that loops is
-   paused while the page is idle or the element is off screen (html[data-vu-motion="idle"]). */
+   paused while the page is idle or the element is off screen (see MotionGovernor). */
 
 .vprofile {
   --vu-ink: #eef7f4;
@@ -497,11 +497,10 @@ html[data-vu-embed="fit"] { overflow: hidden; }
 
 /* ------------------------------------------------------------------ idle + reduced motion */
 
-/* One switch for every loop on the page: no input for a few seconds, or a hidden tab, and
-   nothing animates. It resumes on the next pointer move, key press or scroll. */
-html[data-vu-motion="idle"] *,
-html[data-vu-motion="idle"] *::before,
-html[data-vu-motion="idle"] *::after { animation-play-state: paused !important; }
+/* Idle is handled in profile-runtime.tsx: with no input for a few seconds, or a hidden tab, the
+   governor pauses every animation that loops forever and resumes it on the next input. It is
+   done there, not with a blanket rule here, because a blanket pause would also freeze one-shot
+   entrance animations at their first, invisible frame. */
 
 @media (prefers-reduced-motion: reduce) {
   .vhex-sweep, .vhex-pulse, .vtop-pulse-dot::after { display: none; }
