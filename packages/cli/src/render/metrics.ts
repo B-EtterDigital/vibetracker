@@ -2,9 +2,11 @@
 // Computes executive KPIs, 5-category breakdown, cache-read savings, burn rate & 30d projection,
 // active-day streak, 7d/30d sparkline series, provider matrix, and top models leaderboard.
 
+import { isImportRecord } from "../../../core/src/import/records.ts";
 import { MODEL_RATES, normalizeModelId, type ModelTokenRate } from "../../../core/src/pricing/model-rates.ts";
 import type { NormalizedRecord } from "../../../core/src/schema/record.ts";
 import type { ByokKeyBinding } from "../adapters/key-bindings.ts";
+import { isExternalImportProvider } from "../importers/types.ts";
 import {
   BYOK_PROVIDER_MAP,
   BYOK_PROVIDERS,
@@ -139,8 +141,11 @@ export interface ComputeAnalyticsOptions {
 }
 
 function opCount(r: NormalizedRecord): number {
+  if (r.operation === "import" || r.operation === "import-external") {
+    return Number.isFinite(r.quantity) && r.quantity > 0 ? r.quantity : 0;
+  }
   if (r.unit === "token") return r.rawAmount > 0 || r.quantity > 0 ? 1 : 0;
-  return Number.isFinite(r.quantity) && r.quantity > 0 ? r.quantity : 1;
+  return Number.isFinite(r.quantity) && r.quantity >= 0 ? r.quantity : 1;
 }
 
 /** Real cache-read savings: difference between full input price and cached read price for cacheRead tokens. */
@@ -177,6 +182,7 @@ function fmtDur(seconds: number): string {
 }
 
 function summarizeUnits(acc: {
+  records: number;
   tokens: number;
   images: number;
   videoSec: number;
@@ -185,6 +191,9 @@ function summarizeUnits(acc: {
   tracks: number;
   meshes: number;
   credits: number;
+  codingSec: number;
+  codingXp: number;
+  importedOnly: boolean;
   ops: number;
 }): string {
   const parts: string[] = [];
@@ -195,8 +204,10 @@ function summarizeUnits(acc: {
   if (acc.meshes > 0) parts.push(`${fmtCompact(acc.meshes)} 3D`);
   if (acc.audioChars > 0) parts.push(`${fmtCompact(acc.audioChars)} chr`);
   if (acc.audioSec > 0 && acc.videoSec === 0) parts.push(`${fmtDur(acc.audioSec)} aud`);
+  if (acc.codingSec > 0) parts.push(`${fmtDur(acc.codingSec)} code`);
+  if (acc.codingXp > 0) parts.push(`${fmtCompact(acc.codingXp)} XP`);
   if (acc.credits > 0 && parts.length === 0) parts.push(`${fmtCompact(acc.credits)} cr`);
-  if (!parts.length) return `${fmtCompact(acc.ops)} ops`;
+  if (!parts.length) return acc.importedOnly && acc.records > 0 && acc.ops === 0 ? "imported" : `${fmtCompact(acc.ops)} ops`;
   return parts.slice(0, 2).join(" · ");
 }
 
@@ -273,6 +284,9 @@ export function computeDashboardAnalytics(
     tracks: number;
     meshes: number;
     credits: number;
+    codingSec: number;
+    codingXp: number;
+    importedOnly: boolean;
     usd: number;
     hasUsd: boolean;
     exactCount: number;
@@ -294,6 +308,9 @@ export function computeDashboardAnalytics(
     tracks: 0,
     meshes: 0,
     credits: 0,
+    codingSec: 0,
+    codingXp: 0,
+    importedOnly: true,
     usd: 0,
     hasUsd: false,
     exactCount: 0,
@@ -383,7 +400,13 @@ export function computeDashboardAnalytics(
     const trk = r.outputUnit === "track" || r.rawUnit === "tracks" || (r.category === "music" && r.unit === "clip")
       ? (r.outputQuantity ?? r.quantity ?? r.rawAmount) : 0;
     const mesh = r.category === "3d" || r.rawUnit === "meshes" ? (r.outputQuantity ?? r.quantity ?? 1) : 0;
-    const cred = r.rawUnit === "credits" || r.unit === "credit" ? r.rawAmount : 0;
+    const cred = r.rawUnit === "credits" || (r.unit === "credit" && r.rawUnit !== "usd" && r.rawUnit !== "xp") ? r.rawAmount : 0;
+    const codingSec = r.category === "coding" && r.rawUnit === "seconds" ? r.rawAmount : 0;
+    const codingXp = r.rawUnit === "xp" ? r.rawAmount : 0;
+    const isImportedRow = isImportRecord({ provider: pid })
+      || isExternalImportProvider(pid)
+      || r.operation === "import"
+      || r.operation === "import-external";
 
     tokensTotal += tok;
     if (r.tokenUsage) {
@@ -413,6 +436,9 @@ export function computeDashboardAnalytics(
       b.tracks += trk;
       b.meshes += mesh;
       b.credits += cred;
+      b.codingSec += codingSec;
+      b.codingXp += codingXp;
+      if (!isImportedRow) b.importedOnly = false;
       b.providers.add(pid);
       if (cost.usd != null) {
         b.usd += cost.usd;
@@ -507,12 +533,15 @@ export function computeDashboardAnalytics(
   const providers: ProviderRow[] = [...provBuckets.entries()].map(([pid, b]) => {
     const isByok = BYOK_PROVIDER_MAP.has(pid);
     const isCli = LOCAL_CLI_MAP.has(pid);
+    const isImported = isImportRecord({ provider: pid }) || isExternalImportProvider(pid);
     const binding = opts.keyBindings?.get(pid);
-    const keyStatus = isCli
-      ? "local-cli"
-      : binding?.configured
-        ? (binding.source === "env" ? "env" : binding.source === "c0vibe" ? "c0vibe" : "vt-cfg")
-        : isByok ? "ledger" : "local";
+    const keyStatus = isImported
+      ? "imported"
+      : isCli
+        ? "local-cli"
+        : binding?.configured
+          ? (binding.source === "env" ? "env" : binding.source === "c0vibe" ? "c0vibe" : "vt-cfg")
+          : isByok ? "ledger" : "local";
     const basis: PricingBasis = !b.hasUsd
       ? "unpriced"
       : b.exactCount > 0 && b.estCount === 0 ? "ledger-exact" : "est";

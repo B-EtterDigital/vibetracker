@@ -73,7 +73,12 @@ import {
 import { ccusageToRecords, findCcJson, CCUSAGE_PROVIDERS } from "./import-ccusage.ts";
 import { collectCodingTelemetry, resolveCodingTelemetry } from "./coding-telemetry.ts";
 import { collectOrchestrationHours } from "./orchestration-hours.ts";
-import { fetchViberankProfile, decomposeViberank, VIBERANK_PROVIDER } from "./import-viberank.ts";
+import {
+  backupStoreBeforeImport,
+  executeImportCommand,
+  parseImportArgs,
+  rebalanceAllImports,
+} from "./importers/index.ts";
 import { buildMidjourneyLifetimeRecord, isMidjourneyLifetimeImport, parseMidjourneyInfo } from "./import-midjourney.ts";
 import { commandCockpitPayload, renderCommandCockpit, renderCommandCockpitHtml } from "./command-cockpit.ts";
 import {
@@ -212,6 +217,8 @@ const USAGE = [
   "  plugins path",
   "  adapter scaffold <id> [--dir path] [--dry-run] [--force]",
   "  subscription add <provider> --usd N --from YYYY-MM-DD --to YYYY-MM-DD",
+  "  import --from viberank|ccusage|tokscale|wakatime|codestats|csv|json|clauderank|vibecodingstats <target> [--file path] [--dry-run] [--json]",
+  "  import viberank <url-or-handle> [--file path] [--dry-run] [--json]",
   "  import midjourney --images N [--info path|-] [--as-of YYYY-MM-DD] [--usd N]",
   "  add <provider> --usd N [--credits N] [--minutes N] [--characters N] [--category c] [--operation op]",
   "  proxy --target <url> --provider <id> [--port 8899]",
@@ -482,6 +489,12 @@ async function syncTargets(targets: SyncTarget[], ctx: AdapterCtxLike): Promise<
     };
     checkpoints.push(checkpoint);
     await showCollectionCheckpoint(checkpoint);
+  }
+  const latestAfterSync = readRecords(STORE);
+  const rebalanced = rebalanceAllImports(latestAfterSync);
+  if (rebalanced.changed > 0) {
+    writeRecords(STORE, rebalanced.records);
+    console.log(`  ${dim(`rebalanced ${rebalanced.changed} stored import row(s) against local coding logs`)}`);
   }
   await showCollectionEncoreRecap({
     providerIds: targets.map((target) => target.id),
@@ -1117,65 +1130,6 @@ async function main() {
     return;
   }
 
-  if (cmd === "import" && argv[1] === "viberank") {
-    const handle = argv[2];
-    if (!handle) { console.log(`usage: vibetracker import viberank <github-handle>`); return; }
-    await showSyncSurpriseQueue(["codex", "claude-code", "gemini-cli"]);
-    await showProviderScanBeat({
-      providerId: "codex-cli",
-      label: "Viberank coding profile",
-      index: 0,
-      total: 1,
-    });
-    let prof;
-    try {
-      prof = await withSpinner(`fetching viberank.app/profile/${handle}`, () => fetchViberankProfile(handle));
-    } catch (err) { console.error(`  ${bad("✗")} ${(err as Error).message}`); return; }
-
-    // Decompose the viberank history into REAL provider records (codex / claude-code /
-    // gemini-cli, all AI Coding) from the page's per-model cost breakdown — no fake
-    // "viberank-history" provider. The end of the active range is injected HERE (never inside
-    // the pure decomposer): the profile's last-updated date, else today.
-    const endISO = (flag(argv, "--until") ?? prof.lastUpdated ?? new Date().toISOString()).slice(0, 10);
-    const recs = decomposeViberank(
-      { handle, total: prof.usd, joined: prof.joined, lastUpdated: prof.lastUpdated, models: prof.models },
-      { end: endISO },
-    );
-    if (!recs.length) {
-      console.error(`  ${bad("✗")} viberank returned no per-model spend for ${handle} — nothing to import.`);
-      return;
-    }
-
-    // Purge prior imported rows so a re-run REPLACES rather than stacks:
-    //  · legacy fake provider "viberank-history" (old importer), unconditionally, and
-    //  · prior runs of THIS path — coding-category "feed_recon" rows.
-    // Scoped to coding on purpose: "feed_recon" is shared with media adapters
-    // (suno/udio/luma/kling → music/video/image), whose real rows must survive.
-    const kept = readRecords(STORE).filter((r) =>
-      r.provider !== VIBERANK_PROVIDER && !(r.source === "feed_recon" && r.category === "coding"));
-    writeRecords(STORE, [...kept, ...recs]);
-
-    const totalUsd = recs.reduce((a, r) => a + (r.usdEst || 0), 0);
-    const nModels = new Set(recs.map((r) => r.model)).size;
-    const nDays = new Set(recs.map((r) => r.ts)).size;
-    const byProvider = [...new Set(recs.map((r) => r.provider))].sort();
-    console.log(`imported ${handle}: $${Math.round(totalUsd).toLocaleString("en-US")} across ${nModels} models over ${nDays} days, as AI Coding (reconstructed from viberank, source feed_recon, low confidence)`);
-    console.log(`  ${dim(`providers: ${byProvider.join(" · ")} · ${(prof.joined ?? endISO).slice(0, 10)} → ${endISO}`)}`);
-    await showCollectionCheckpoint({
-      providerId: "codex",
-      label: "Viberank coding history",
-      status: "new",
-      received: recs.length,
-      accepted: recs.length,
-      fresh: recs.length,
-      duplicate: 0,
-      usd: totalUsd,
-      sourceMix: checkpointSourceMix(recs),
-      hint: "viberank coding history decomposed into real providers (feed_recon, low confidence)",
-    });
-    return;
-  }
-
   if (cmd === "import" && argv[1] === "midjourney") {
     const imagesFlag = flag(argv, "--images");
     const infoPath = flag(argv, "--info");
@@ -1224,10 +1178,12 @@ async function main() {
       console.error(`  ${bad("✗")} Midjourney lifetime total was rejected: ${rejected[0]?.errors.join(", ")}`);
       return;
     }
+    const backup = backupStoreBeforeImport(STORE);
     const kept = readRecords(STORE).filter((item) => !isMidjourneyLifetimeImport(item));
     writeRecords(STORE, [...kept, ...accepted]);
     console.log(`  ${ok("✓")} Midjourney lifetime total: ${images.toLocaleString("en-US")} images counted`);
     console.log(`  ${dim("source: official /info total entered locally · manual · low confidence · re-import replaces this snapshot")}`);
+    if (backup.backupPath) console.log(`  ${dim(`backup: ${backup.backupPath}`)}`);
     console.log(`  ${dim("next:")} ${paint("vibetracker total --provider midjourney", 190)}`);
     await showCollectionCheckpoint({
       providerId: "midjourney",
@@ -1245,10 +1201,33 @@ async function main() {
   }
 
   if (cmd === "import") {
+    const parsedImport = parseImportArgs(argv);
+    if (parsedImport && "error" in parsedImport) {
+      console.error(`  ${bad("✗")} ${parsedImport.error}`);
+      process.exitCode = 2;
+      return;
+    }
+    if (parsedImport) {
+      const result = await executeImportCommand(parsedImport, { storePath: STORE });
+      if (parsedImport.json && result.jsonPayload !== undefined) {
+        console.log(JSON.stringify(result.jsonPayload, null, 2));
+      } else if (!result.ok) {
+        for (const line of result.lines) console.error(`  ${bad("✗")} ${line}`);
+      } else {
+        result.lines.forEach((line, idx) => {
+          if (idx === 0) console.log(`  ${ok("✓")} ${line}`);
+          else console.log(`  ${line.startsWith("  warning:") ? paint(line.trim(), 214) : dim(line.trim())}`);
+        });
+      }
+      if (!result.ok) process.exitCode = result.exitCode;
+      return;
+    }
+
     const arg = argv[1] && !argv[1].startsWith("-") ? argv[1] : undefined;
     const src = arg ?? findCcJson();
     if (!src || !existsSync(src)) {
       console.log(`cc.json not found. Export it with ccusage, then:  ${paint("vibetracker import <path/to/cc.json>", 190)}`);
+      console.log(`  ${dim("or import an external history:")} ${paint("vibetracker import --from viberank|tokscale|wakatime|codestats|csv|json <target>", 190)}`);
       return;
     }
     let cc: unknown;
@@ -1268,14 +1247,21 @@ async function main() {
         total: providerIds.length,
       });
     }
-    // Replace the coding-agent history so we never double-count the live-log sync.
+    // Replace the coding-agent history so we never double-count the live-log sync, and
+    // rebalance any stored external imports (e.g. viberank / tokscale) against the updated days.
+    const backup = backupStoreBeforeImport(STORE);
     const kept = readRecords(STORE).filter((r) => !CCUSAGE_PROVIDERS.includes(r.provider));
     const { accepted } = ingestRecords(recs, { untrustedSource: false });
-    writeRecords(STORE, [...kept, ...accepted]);
+    const rebalanced = rebalanceAllImports([...kept, ...accepted]);
+    writeRecords(STORE, rebalanced.records);
     const tokens = accepted.reduce((a, r) => a + (r.rawAmount || 0), 0);
     const usd = accepted.reduce((a, r) => a + (r.usdEst || 0), 0);
     console.log(`  ${ok("✓")} imported ${human(accepted.length)} day·model records from ${dim(src)}`);
     console.log(`  ${paint(`${(tokens / 1e9).toFixed(1)}B tokens`, 190)} ${dim("·")} ${gold("$" + Math.round(usd).toLocaleString("en-US"))} ${dim("all-time · now run")} ${paint("vibetracker profile", 190)}`);
+    if (rebalanced.changed > 0) {
+      console.log(`  ${dim(`rebalanced ${rebalanced.changed} stored import row(s) against ccusage days`)}`);
+    }
+    if (backup.backupPath) console.log(`  ${dim(`backup: ${backup.backupPath}`)}`);
     await showCollectionCheckpoint({
       providerId: dominant?.provider ?? "claude-code",
       label: dominant?.provider ? getProvider(dominant.provider)?.label : "ccusage import",
@@ -2076,7 +2062,8 @@ async function main() {
     const current = readRecords(STORE);
     const reconciliation = reconcileFullScanProviders(current, accepted);
     const repriced = repriceRecords([...reconciliation.kept, ...accepted]);
-    const next = repriced.records;
+    const rebalanced = rebalanceAllImports(repriced.records);
+    const next = rebalanced.records;
     for (const provider of reconciliation.providers) {
       const before = current
         .filter((record) => record.provider === provider)
@@ -2092,12 +2079,16 @@ async function main() {
     }
     printUnpricedTokenModels(next);
     if (argv.includes("--dry-run")) {
-      console.log(`  ${dim(`dry run · would replace ${human(reconciliation.superseded.length)} rows with ${human(accepted.length)} parser records and upgrade ${human(repriced.upgraded)} ledger rows · total USD delta ${formatUsdDelta(repriced.usdDelta)} · ledger unchanged`)}`);
+      const rebalanceNote = rebalanced.changed > 0 ? ` · would rebalance ${human(rebalanced.changed)} import row(s)` : "";
+      console.log(`  ${dim(`dry run · would replace ${human(reconciliation.superseded.length)} rows with ${human(accepted.length)} parser records and upgrade ${human(repriced.upgraded)} ledger rows${rebalanceNote} · total USD delta ${formatUsdDelta(repriced.usdDelta)} · ledger unchanged`)}`);
       return;
     }
     writeRecords(STORE, next);
     console.log(`  ${ok("✓")} reconciled ${reconciliation.providers.join(" · ")} in one ledger rewrite`);
     console.log(`  ${dim(`${human(repriced.upgraded)} ledger rows upgraded · total USD delta ${formatUsdDelta(repriced.usdDelta)}`)}`);
+    if (rebalanced.changed > 0) {
+      console.log(`  ${dim(`rebalanced ${human(rebalanced.changed)} stored import row(s) against parser truth`)}`);
+    }
     if (rejected.length) console.log(`  ${dim(`${human(rejected.length)} invalid parser records rejected`)}`);
     return;
   }
@@ -2105,17 +2096,22 @@ async function main() {
   if (cmd === "reconcile" && argv.includes("--reprice")) {
     const current = readRecords(STORE);
     const repriced = repriceRecords(current);
-    printUnpricedTokenModels(repriced.records);
+    const rebalanced = rebalanceAllImports(repriced.records);
+    printUnpricedTokenModels(rebalanced.records);
     if (argv.includes("--dry-run")) {
-      console.log(`  ${dim(`dry run · would upgrade ${human(repriced.upgraded)} ledger rows in one atomic rewrite · total USD delta ${formatUsdDelta(repriced.usdDelta)} · ledger unchanged`)}`);
+      const rebalanceNote = rebalanced.changed > 0 ? ` · would rebalance ${human(rebalanced.changed)} import row(s)` : "";
+      console.log(`  ${dim(`dry run · would upgrade ${human(repriced.upgraded)} ledger rows in one atomic rewrite${rebalanceNote} · total USD delta ${formatUsdDelta(repriced.usdDelta)} · ledger unchanged`)}`);
       return;
     }
-    if (!repriced.upgraded) {
+    if (!repriced.upgraded && !rebalanced.changed) {
       console.log(`  ${dim(`0 ledger rows upgraded · total USD delta ${formatUsdDelta(repriced.usdDelta)} · ledger unchanged`)}`);
       return;
     }
-    writeRecords(STORE, repriced.records);
+    writeRecords(STORE, rebalanced.records);
     console.log(`  ${ok("✓")} upgraded ${human(repriced.upgraded)} ledger rows in one atomic rewrite · total USD delta ${formatUsdDelta(repriced.usdDelta)}`);
+    if (rebalanced.changed > 0) {
+      console.log(`  ${dim(`rebalanced ${human(rebalanced.changed)} stored import row(s)`)}`);
+    }
     return;
   }
 
