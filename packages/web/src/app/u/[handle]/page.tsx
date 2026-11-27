@@ -1,13 +1,15 @@
 import { notFound } from "next/navigation";
 import { cache, type ReactNode } from "react";
-import { getProfile } from "../../../lib/data";
+import { loadProfileRows, loadVisibility } from "../../../lib/profile-public";
+import { spendPercentiles, stripCost } from "../../../lib/profile-redact";
+import { buildVibeHexagon } from "../../../lib/vibe-hexagon";
+import { t } from "../../../lib/i18n";
 import { buildDemoProfile, DEMO_HANDLE } from "../../../lib/demo-profile";
 import { formatInt, formatUsd } from "../../../lib/leaderboard";
-import { providerBrand } from "../../../lib/provider-brand";
 import { readComplexity } from "../../../lib/profile-complexity";
 import { trustSignalMark, trustSignalMetric, trustSignalTitle, trustSignalWindow } from "../../../lib/profile-trust";
 import { PROVIDERS } from "../../../../../adapters/src/index";
-import { vibeCategoryFor, vibeColor, vibeLabel } from "../../../../../core/src/vibe-categories";
+import { vibeColor, vibeLabel } from "../../../../../core/src/vibe-categories";
 import { createConsoleTelemetry } from "../../../../../core/src/telemetry";
 import {
   CategoryMix,
@@ -18,16 +20,18 @@ import {
   StatCards,
   TrustRow,
   UsagePanel,
-  type KeyValueRow,
   type MixBar,
 } from "./panels";
-import {
-  ProfileHero,
-  ProfileHeroEvidence,
-  type HeroDiscipline,
-  type HeroMetric,
-  type HeroState,
-} from "./profile-hero";
+import { type HeroMetric, type HeroState } from "./profile-hero";
+import { ProfileTop } from "./profile-top";
+import { VibeHexagonInstrument } from "./profile-hexagon";
+import { ProfileDeck } from "./profile-deck";
+import { ModelRoster, buildRoster, isMediaCategory } from "./profile-roster";
+import { ModuleSummaries, moduleCardCount } from "./profile-ecosystem";
+import { OwnerVisibility } from "./profile-visibility-ui";
+import { EmbedBridge, MotionGovernor } from "./profile-runtime";
+import { buildInsights, buildProviderMix, buildTraitLevels } from "./profile-page-data";
+import { DemoViewSwitch, deckTabs, demoVisibility, dropDollarLines, pillFor, topBand, type ProfileViewOptions } from "./profile-layout";
 import { C0vibeBand } from "./profile-cta";
 import { SyncRhythm, GitHubContributions } from "./profile-heatmap";
 import { TokenBreakdown, Delegation } from "./profile-tokens";
@@ -39,7 +43,6 @@ import { InfographicBoard } from "./profile-board";
 import { ToolbarDock } from "./profile-toolbar";
 import { SkillSignals } from "./profile-signals";
 import { computeProfileSignals } from "../../../lib/profile-signals";
-import { levelFor, fmtMeasure } from "../../../lib/viber-levels";
 import { FlipToC0vibe } from "./profile-flip";
 import { UsageTelemetry } from "./profile-telemetry";
 import { buildTelemetryModel } from "./profile-telemetry-model";
@@ -47,7 +50,7 @@ import { ProfileReadout } from "./profile-readout";
 import {
   ModelsByCost,
   NativeOutputLedger,
-  ProfilePanelGrid,
+  AGENT_NAME,
   buildModelUsage,
   buildNativeLedgerRows,
   buildProfileBoardData,
@@ -56,7 +59,6 @@ import {
   canonicalProvider,
   canonicalToolBrandId,
   formatNativeCounts,
-  heroTopModels,
   summarizeUsageDays,
   type ProfilePanel,
 } from "./profile-useful-data";
@@ -74,6 +76,7 @@ import "./profile-useful-data.css";
 import "./profile-accessibility.css";
 import "./profile-4k.css";
 import "./profile-rankings.css";
+import "./profile-top.css";
 
 // The two C0VIBE doors on every profile: a free account, and the device-auth flow that
 // migrates a CLI-uploaded (self-reported) board onto that account as attested.
@@ -88,7 +91,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 // The bundled demo profile renders the full dashboard without touching the DB.
 const loadProfile = cache(async (handle: string) => {
   if (handle === DEMO_HANDLE) return buildDemoProfile();
-  const profile = await getProfile(handle);
+  // Rows are cached for a minute (lib/profile-public), so a per-request view repeats no query.
+  const profile = await loadProfileRows(handle);
   return profile;
 });
 
@@ -135,13 +139,28 @@ export async function generateMetadata({ params }: { params: Promise<{ handle: s
 }
 // Category placements load independently: a rejection degrades to no rankings panel, never a crash. fetchRanks injected for testability, mirroring loadBoard(sp, fetch).
 export const loadCategoryRanks = (handle: string, fetchRanks: (h: string) => ReturnType<typeof fetchCategoryRanks>) => fetchRanks(handle).catch((error) => { createConsoleTelemetry().addBreadcrumb("profile.rankings.fallback", { area: "web.profile.optional-data", message: error instanceof Error ? error.message : String(error) }, "warn"); return []; });
+
 export default async function Profile({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
+  return renderProfile({ handle });
+}
+
+export async function renderProfile({ handle, pass = null, theme = "dark", embed = false, demoAs = "everyone", axis = null }: ProfileViewOptions) {
   const isDemo = handle === DEMO_HANDLE;
   const profile = await loadProfile(handle);
   if (!profile) notFound();
 
-  const categoryRanks = isDemo ? [] : await loadCategoryRanks(profile.handle, fetchCategoryRanks);
+  // What this viewer may see; a block they may not see is never built below.
+  const visibility = isDemo ? demoVisibility(demoAs) : await loadVisibility(profile.handle, pass);
+  const can = visibility.sections;
+  const isOwner = visibility.tier === "owner";
+  if (!can.profile_public && !isOwner) notFound();
+  const showCost = can.cost_value;
+  // `shown` is what any dollar-bearing chart or prop may read: amounts are zero unless the owner
+  // shares cost. Identity reads (tier, archetype, hexagon) use the full rows and output no amount.
+  const shown = showCost ? profile : stripCost(profile);
+
+  const categoryRanks = isDemo || !can.leaderboard_rank ? [] : await loadCategoryRanks(profile.handle, fetchCategoryRanks);
 
   const read = readComplexity(profile, PROVIDERS);
   const { facts, reveal } = read;
@@ -163,13 +182,13 @@ export default async function Profile({ params }: { params: Promise<{ handle: st
   // profile, folded by the SAME canonicalToolBrandId the chips key by (no fetch, no fabrication).
   const deepAcc = new Map<string, { ops: number; usd: number; byDay: Map<string, number>; active: Set<string>; models: Map<string, number> }>();
   const accFor = (id: string) => deepAcc.get(id) ?? deepAcc.set(id, { ops: 0, usd: 0, byDay: new Map(), active: new Set(), models: new Map() }).get(id)!;
-  for (const r of profile.providerDays) {
+  for (const r of shown.providerDays) {
     const a = accFor(canonicalToolBrandId(r.provider));
     a.ops += r.ops; a.usd += r.usd; a.byDay.set(r.date, (a.byDay.get(r.date) ?? 0) + r.ops);
     if (r.ops > 0 || r.usd > 0 || r.credits > 0) a.active.add(r.date);
   }
   for (const r of profile.providerModels) { const m = accFor(canonicalToolBrandId(r.provider)).models; m.set(r.model, (m.get(r.model) ?? 0) + r.ops); }
-  const brands = buildToolBrands(profile, byUsd).map((brand) => {
+  const brands = buildToolBrands(shown, byUsd).map((brand) => {
     const a = deepAcc.get(brand.id);
     const active = a ? [...a.active].sort() : [];
     return { ...brand, statement: statementByBrandId.get(brand.id), deep: a ? {
@@ -180,9 +199,9 @@ export default async function Profile({ params }: { params: Promise<{ handle: st
       nativeCounts: formatNativeCounts((profile.nativeMetrics ?? []).filter((m) => canonicalToolBrandId(m.provider) === brand.id)) || undefined,
     } : undefined };
   });
-  const chartSeries = buildProfileChartSeries(profile);
-  const modelUsage = buildModelUsage(profile.providerModels);
-  const nativeLedger = buildNativeLedgerRows(profile.nativeMetrics ?? []);
+  const chartSeries = buildProfileChartSeries(shown);
+  const modelUsage = showCost && can.models_coding ? buildModelUsage(profile.providerModels) : [];
+  const nativeLedger = can.models_media ? buildNativeLedgerRows(profile.nativeMetrics ?? []) : [];
 
   // The headline stat cards carry NON-money values — money is not the flex (it lives in the Signal
   // read reference box and the token panels). These say what the viber has done and how broadly:
@@ -230,45 +249,9 @@ export default async function Profile({ params }: { params: Promise<{ handle: st
     },
   ];
 
-  const usdTotal = byUsd.reduce((sum, p) => sum + p.usd, 0);
-  const toMixBar = (p: (typeof byUsd)[number]): MixBar => {
-    const brand = providerBrand(p.provider);
-    return {
-      id: p.provider,
-      label: providerLabel(p.provider),
-      amount: `${formatUsd(p.usd)} · ${formatInt(p.credits)} cr · ${formatInt(p.ops)} ops`,
-      share: usdTotal > 0 ? (p.usd / usdTotal) * 100 : 0,
-      mark: brand.mark,
-      from: brand.from,
-      to: brand.to,
-      ink: brand.ink,
-      logo: brand.logo,
-      tag: vibeCategoryFor(primaryCategory(p.provider)).short,
-    };
-  };
-  const rest = byUsd.slice(8);
-  const restUsd = rest.reduce((sum, p) => sum + p.usd, 0);
-  const mix = {
-    rows: byUsd.slice(0, 8).map(toMixBar),
-    rest: rest.map(toMixBar),
-    more: rest.length ? `+${rest.length} more · ${formatUsd(restUsd)}` : null,
-  };
-
-  const maxUsdDay = profile.usageDays.reduce(
-    (best, day) => (best == null || day.usd > best.usd ? day : best),
-    null as (typeof profile.usageDays)[number] | null,
-  );
-  const maxOpsDay = profile.usageDays.reduce(
-    (best, day) => (best == null || day.ops > best.ops ? day : best),
-    null as (typeof profile.usageDays)[number] | null,
-  );
-  const insights: KeyValueRow[] = [
-    { label: "Most expensive day", value: maxUsdDay ? `${formatUsd(maxUsdDay.usd)} on ${fmtDate(maxUsdDay.date)}` : "—" },
-    { label: "Average daily cost", value: formatUsd(facts.usd / Math.max(facts.days, 1)) },
-    { label: "Busiest day", value: maxOpsDay ? `${formatInt(maxOpsDay.ops)} ops on ${fmtDate(maxOpsDay.date)}` : "—" },
-    { label: "Active days", value: String(facts.days) },
-    { label: "Last sync", value: profile.latest ? fmtDate(profile.latest.created_at) : "—" },
-  ];
+  // Cost panels only: the provider mix and the insight rows are dollar reads.
+  const mix = buildProviderMix(byUsd, providerLabel, primaryCategory);
+  const insights = buildInsights(profile, facts, fmtDate);
 
   // Specialization ranks by creation ACTIVITY (ops/generations), not spend, so a
   // creator's real work surfaces: a thousand image gens on a flat media subscription
@@ -305,7 +288,9 @@ export default async function Profile({ params }: { params: Promise<{ handle: st
     .map((c): MixBar => ({
       id: c.id,
       label: vibeLabel(c.id),
-      amount: `${formatInt(c.ops)} ops · ${formatInt(c.credits)} cr · ${formatUsd(c.usd)} · ${shareLabel(c.ops, opsTotal)}%`,
+      amount: showCost
+        ? `${formatInt(c.ops)} ops · ${formatInt(c.credits)} cr · ${formatUsd(c.usd)} · ${shareLabel(c.ops, opsTotal)}%`
+        : `${formatInt(c.ops)} ops · ${formatInt(c.credits)} cr · ${shareLabel(c.ops, opsTotal)}%`,
       share: opsTotal > 0 ? (c.ops / opsTotal) * 100 : 0,
     }));
 
@@ -326,13 +311,6 @@ export default async function Profile({ params }: { params: Promise<{ handle: st
       : read.identity.kind === "forming" ? "#ffc64d"
         : vibeColor(read.identity.topCategory);
 
-  const disciplines: HeroDiscipline[] = categories.slice(0, 6).map((c) => ({
-    id: c.id,
-    label: c.label,
-    color: vibeColor(c.id),
-    share: c.share,
-  }));
-
   // Rank the state rail by SPEND, not op-count. Op-count made a cheap high-volume model (haiku)
   // read as the "top model" and a high-message source outrank the one that actually cost the most;
   // spend is the honest headline and it stays consistent with the money everywhere else.
@@ -344,7 +322,6 @@ export default async function Profile({ params }: { params: Promise<{ handle: st
     if (magnitude >= 1_000) return `${sign}$${(magnitude / 1_000).toFixed(1)}k`;
     return formatUsd(n);
   };
-  const topModels = heroTopModels(modelUsage);
   const exactOps = Math.round(facts.ops).toLocaleString("en-US");
   const heroState: HeroState[] = [
     { label: "signal", value: read.tier },
@@ -383,12 +360,12 @@ export default async function Profile({ params }: { params: Promise<{ handle: st
       note: "creative range × toolset breadth",
       title: `${facts.categories} disciplines (coding, image, video, …) across ${facts.providers} tracked sources`,
     },
-    {
+    ...(showCost ? [{
       label: "API-equivalent cost",
       value: compactUsd(facts.usd),
       note: `${formatUsd(facts.usd)} reference value, not a bill`,
       title: "What this usage would cost at published API list prices without a subscription — an estimate for scale, not money spent",
-    },
+    }] : []),
   ];
   const activity = summarizeUsageDays(profile.usageDays, new Date());
   const totalCredits = profile.latest?.total_credits ?? profile.providers.reduce((sum, provider) => sum + provider.credits, 0);
@@ -441,159 +418,181 @@ export default async function Profile({ params }: { params: Promise<{ handle: st
   // Lower tiers lead with the CTA and a teaser of what deepens next; Surge/Supernova lead with data.
   const climbing = read.tier === "ember" || read.tier === "spark" || read.tier === "current";
 
-  // ---- Layout as designed movements, not a flat wall ---------------------------------------
-  // The profile reads as scannable chapters (Overview / Usage / Activity / Identity & trust /
-  // Join) in a 12-column bento grid, instead of a monotone stack of equal full-width boxes. Every
-  // panel keeps ALL its data — this only regroups and reweights. Panels built with viewport media
-  // queries (the chart, the delta rail, the heatmaps) stay full-width; the two that read cleanly at
-  // half (specialization, trust) pair 2-up. Movement order is fixed, so a panel's push position no
-  // longer dictates where it lands.
+
+  // ---- Layout: a top band, then a deck of sections (founder order 2026-11-27) ----------------
+  // One band on top (identity, Vibe Hexagon, headline numbers). Every other panel is registered
+  // below and arranged into tabs by profile-layout.tsx. Panels keep their data; this regroups it.
   const panels: ProfilePanel[] = [];
   const add = (group: string, span: ProfilePanel["span"], node: ReactNode) => {
     panels.push({ key: (node as { key?: string }).key ?? group, group, span, node });
   };
+  const pill = (section: Parameters<typeof pillFor>[1]) => pillFor(visibility, section, !embed);
 
   const { traits, opsCompact, specs } = buildProfileBoardData({
-    profile,
+    profile: shown,
     categories,
-    categorySource,
+    categorySource: showCost ? categorySource : categorySource.map((c) => ({ ...c, usd: 0 })),
     facts,
     userBio,
   });
+  if (!showCost) dropDollarLines(specs);
 
-  if (isDemo) add("hero", "full", <DemoBanner key="demo" />);
-  add("hero", "full",
-    <ProfileHero
-      handle={profile.handle}
-      accent={heroAccent}
-      eyebrow="viber profile"
-      identity={read.identity.label}
-      identityVerified={Boolean(profile.identityVerified)}
-      identityProvider={profile.identityProvider}
-      signalTier={read.tier}
-      signalHint={read.hint}
-      tierChip={tierRaw}
-      metrics={heroMetrics}
-      key="hero"
-    />);
-  // Directly under the hero: the flat logo toolbar, then the composed infographic board
-  // (pies=traits · bio · spiral=CLI distribution · columns=monthly spend) — the reference, 1:1.
-  add("hero", "full", <ToolbarDock brands={brands} handle={profile.handle} key="toolbar" />);
-  add("hero", "full", <InfographicBoard traits={traits} specs={specs} key="board" />);
-  // User-ordered flow (2026-07-15): identity plate (archetype + badges) directly under the board,
-  // then the two activity heatmaps — the poster's "who is this + how steady" chapter, up top.
   const signals = computeProfileSignals(profile);
-  // Trait LEVELS — ten per discipline, L1 easy, L10 earned over years (lib/viber-levels.ts).
-  // Creative traits level on credits burned, coding on operations; the medal artwork shares the
-  // C0VIBE achievement design language (pure-energy pucks, no animation).
-  const traitLevels = profile.categories
-    .filter((c) => c.ops > 0 || c.credits > 0)
-    .map((c) => {
-      const read = levelFor(c.category, c.credits, c.ops);
-      return {
-        id: c.category,
-        label: vibeLabel(c.category).replace(/^AI\s+/i, ""),
-        level: read.level,
-        progress: read.progress,
-        detail: read.next === null
-          ? `MAX — ${fmtMeasure(read.value, read.measure)} banked`
-          : `${fmtMeasure(read.value, read.measure)} · next level at ${fmtMeasure(read.next, read.measure)}`,
-      };
-    })
-    .sort((a, b) => b.level - a.level || b.progress - a.progress);
-  add("hero", "full",
-    <ViberIdentity signals={signals} opsValue={opsCompact} traitLevels={traitLevels} key="identity" />);
-  if (categoryRanks.length) add("hero", "full", <ProfileRankings ranks={categoryRanks} key="rankings" />);
-  // A migrated (account-linked) profile carries the door to its C0VIBE face: the cube flip.
-  if (profile.accountLinked) {
-    add("hero", "full", <FlipToC0vibe handle={profile.handle} key="flip" />);
+  const traitLevels = buildTraitLevels(profile.categories);
+
+  const rosterBase = {
+    categoryOf: (row: (typeof profile.providerModels)[number]) => String(row.category ?? primaryCategory(row.provider)),
+    label: (id: string) => vibeLabel(id),
+    color: (id: string) => vibeColor(id),
+    formatCost: showCost ? formatUsd : undefined,
+  };
+  const codingRoster = can.models_coding ? buildRoster(shown.providerModels, { ...rosterBase, media: false }) : [];
+  const mediaRoster = can.models_media ? buildRoster(shown.providerModels, { ...rosterBase, media: true }) : [];
+  // Tool logos ride with the models of their kind: a media tool is only shown with media models.
+  const dockBrands = brands.filter((brand) => (isMediaCategory(primaryCategory(brand.id)) ? can.models_media : can.models_coding));
+  if (codingRoster.length) {
+    add("usage", "full", <ModelRoster title={t("profile.models.title", "Coding models")} sub={t("profile.models.sub", "ranked by share of operations in each discipline")} groups={codingRoster} key="roster-coding" />);
   }
-  if (reveal.rhythm) {
-    add("hero", "full", <SyncRhythm days={profile.usageDays.map((d) => ({ date: d.date, ops: d.ops, usd: d.usd }))} key="rhythm" />);
-  }
-  if (githubSignal) {
-    add("hero", "full",
-      <GitHubContributions handle={githubSignal.handle} total={githubSignal.totalContributions} days={githubSignal.days ?? []} key="github" />);
-  }
-  add("hero", "full",
-    <ProfileReadout
-      handle={profile.handle}
-      model={latestRead}
-      category={readoutCategory}
-      trust={tierRaw}
-      hasGitHubEvidence={Boolean(githubSignal)}
-      through={fmtDate(latestRead?.current.at(-1)?.date ?? profile.latest?.created_at ?? profile.created_at)}
-      key="readout"
-    />);
-  add("hero", "full",
-    <ProfileHeroEvidence
-      accent={heroAccent}
-      signalTier={read.tier}
-      signalHint={read.hint}
-      since={fmtDate(profile.usageDays[0]?.date ?? profile.created_at)}
-      state={heroState}
-      topModels={topModels}
-      brands={brands}
-      disciplines={disciplines}
-      userBio={userBio}
-      key="hero-evidence"
-    />);
-  // The Signal read: measured skill signals + the reframed API-equivalent cost.
-  add("overview", "full", <SkillSignals signals={signals} apiCost={formatUsd(facts.usd)} key="signals" />);
-  // Local derived orchestration evidence, shown only when the upload carried a usable trace.
-  if (profile.orchestration && profile.orchestration.activityHours > 0) {
-    add("overview", "full", <OrchestrationHours orch={profile.orchestration} key="orchestration" />);
-  }
-  add("overview", "full", <SignalProgress tier={read.tier} progress={read.progress} key="progress" />);
-  add("overview", "full", <StatCards cards={cards} key="stats" />);
-  if (reveal.chart) {
-    add("usage", "full", <UsagePanel days={profile.usageDays} providers={chartSeries} key="usage" />);
-    if (showProviderMix || reveal.insights) {
-      add("usage", "full", <MixRow mix={showProviderMix ? mix : null} insights={reveal.insights ? insights : null} key="mix" />);
-    }
-    add("usage", "full", <UsageTelemetry days={profile.usageDays} providers={chartSeries} key="telemetry" />);
-  } else if (showProviderMix || reveal.insights) {
-    add("usage", "full", <MixRow mix={showProviderMix ? mix : null} insights={reveal.insights ? insights : null} key="mix" />);
-  }
+  if (dockBrands.length) add("hero", "full", <ToolbarDock brands={dockBrands} handle={profile.handle} key={can.models_coding ? "toolbar" : "toolbar-media"} />);
+  if (can.models_coding) add("hero", "full", <InfographicBoard traits={traits} specs={specs} key="board" />);
   if (modelUsage.length > 0) add("usage", "full", <ModelsByCost rows={modelUsage} key="models-by-cost" />);
+  if (mediaRoster.length) {
+    add("usage", "full", <ModelRoster title={t("profile.media.title", "Media models")} sub={t("profile.media.sub", "image, video, audio, music and 3D, ranked by share of generations")} groups={mediaRoster} key="roster-media" />);
+  }
   if (nativeLedger.length > 0) add("usage", "full", <NativeOutputLedger rows={nativeLedger} key="native-output-ledger" />);
   // Token breakdown (input/output/cache) + cross-provider delegation — the SMOA orchestration
   // surface. Both are additive aggregates; shown only when the upload carried them.
-  const tokenBreakdown = profile.tokenBreakdown ?? [];
-  if (tokenBreakdown.some((t) => t.scope === "total")) {
+  const tokenBreakdown = can.models_coding ? profile.tokenBreakdown ?? [] : [];
+  if (tokenBreakdown.some((row) => row.scope === "total")) {
     add("usage", "half", <TokenBreakdown breakdown={tokenBreakdown} totalTokens={profile.totalTokens ?? 0} key="tokens" />);
   }
-  const agents = profile.agents ?? [];
+  const agents = can.models_coding ? shown.agents ?? [] : [];
   if (agents.length > 0) {
     add("usage", "half", <Delegation agents={agents} crossProviderDays={profile.crossProviderDays ?? 0} activeDays={facts.days} key="delegation" />);
   }
-  // (Sync rhythm + GitHub contributions moved to the top chapter, directly under the identity
-  // plate — user order 2026-07-15.)
-  // Specialization ranks by operations, which are reconstructed from token volume (logs are pruned)
-  // — flag it so the ops numbers read as estimates, not exact counts.
-  if (reveal.categoryMix) add("who", "half", <CategoryMix rows={categories} sub={`${read.identity.label} · ops est.`} key="categories" />);
-  if (reveal.trust) add("who", "half", <TrustRow tier={usageTier} signals={trustChips} key="trust" />);
-  add("join", "full",
-    <C0vibeBand
-      handle={profile.handle}
-      accountLinked={Boolean(profile.accountLinked)}
-      identityVerified={Boolean(profile.identityVerified)}
-      identityProvider={profile.identityProvider}
-      joinHref={C0VIBE_JOIN_HREF}
-      migrateHref={C0VIBE_MIGRATE_HREF}
-      providerCount={PROVIDERS.length}
-      key="cta"
-    />);
+
+  if (can.skills) {
+    add("hero", "full",
+      <ViberIdentity signals={signals} opsValue={opsCompact} traitLevels={traitLevels} key="identity" />);
+    // The Signal read: measured skill signals + the reframed API-equivalent cost.
+    add("overview", "full", <SkillSignals signals={signals} apiCost={formatUsd(facts.usd)} showCost={showCost} key="signals" />);
+    // Local derived orchestration evidence, shown only when the upload carried a usable trace.
+    if (profile.orchestration && profile.orchestration.activityHours > 0) {
+      add("overview", "full", <OrchestrationHours orch={profile.orchestration} key="orchestration" />);
+    }
+    // Specialization ranks by operations, which are reconstructed from token volume (logs are pruned)
+    // — flag it so the ops numbers read as estimates, not exact counts.
+    if (reveal.categoryMix) add("who", "full", <CategoryMix rows={categories} sub={`${read.identity.label} · ops est.`} key="categories" />);
+  }
+
+  const moduleCount = moduleCardCount(visibility.signals);
+  if (isOwner || moduleCount > 0) {
+    add("modules", "full",
+      <ModuleSummaries signals={visibility.signals} owner={isOwner} key="modules"
+        pills={isOwner ? { c0bench: pill("c0bench"), c0proxy: pill("c0proxy"), c0fleet: pill("c0fleet") } : undefined} />);
+  }
+
+  if (can.activity_timeline) {
+    if (reveal.chart) add("usage", "full", <UsagePanel days={shown.usageDays} providers={chartSeries} key="usage" />);
+    if (reveal.rhythm) {
+      const heatDays = profile.usageDays.map((d) => ({ date: d.date, ops: d.ops, usd: d.usd }));
+      add("hero", "full", <SyncRhythm days={showCost ? heatDays : spendPercentiles(heatDays)} unit={showCost ? "usd" : "level"} key="rhythm" />);
+    }
+    if (githubSignal) {
+      add("hero", "full",
+        <GitHubContributions handle={githubSignal.handle} total={githubSignal.totalContributions} days={githubSignal.days ?? []} key="github" />);
+    }
+    if (reveal.chart) add("usage", "full", <UsageTelemetry days={shown.usageDays} providers={chartSeries} showCost={showCost} key="telemetry" />);
+    if (showCost) {
+      const through = fmtDate(latestRead?.current.at(-1)?.date ?? profile.latest?.created_at ?? profile.created_at);
+      add("hero", "full",
+        <ProfileReadout handle={profile.handle} model={latestRead} category={readoutCategory} trust={tierRaw} hasGitHubEvidence={Boolean(githubSignal)} through={through} key="readout" />);
+      if (showProviderMix || reveal.insights) {
+        add("usage", "full", <MixRow mix={showProviderMix ? mix : null} insights={reveal.insights ? insights : null} key="mix" />);
+      }
+    }
+  }
+
+  if (categoryRanks.length) add("hero", "full", <ProfileRankings ranks={categoryRanks} showCost={showCost} key="rankings" />);
+  add("overview", "full", <SignalProgress tier={read.tier} progress={read.progress} key="progress" />);
+  if (can.headline_stats) add("overview", "full", <StatCards cards={cards} key="stats" />);
+  if (reveal.trust) add("who", "full", <TrustRow tier={usageTier} signals={trustChips} key="trust" />);
   if (climbing && locked.length) {
     add("join", "full", <LockedPanels note="more panels unlock as your data deepens" items={locked} key="locked" />);
   }
 
+  // ---- top band ----
+  const hexagon = can.hexagon
+    ? buildVibeHexagon(profile, {
+        showCodingModels: can.models_coding,
+        showMediaModels: can.models_media,
+        categoryLabel: (id) => vibeLabel(id).replace(/^AI\s+/i, ""),
+        agentLabel: (id) => AGENT_NAME[id] ?? providerLabel(id),
+      })
+    : null;
+  const rankState = can.leaderboard_rank ? heroState.find((row) => row.label === "global rank") : undefined;
+  const top = topBand({
+    metrics: heroMetrics,
+    showStats: can.headline_stats,
+    rank: rankState?.value,
+    streak: activity.currentStreak,
+    lastTracked: activity.lastActive ? fmtDate(activity.lastActive) : null,
+    firstTracked: fmtDate(profile.usageDays[0]?.date ?? profile.created_at),
+    fresh: activity.lastActive ? Date.now() - Date.parse(`${activity.lastActive}T00:00:00Z`) < 8 * 86_400_000 : false,
+  });
+  const count = (groups: typeof codingRoster) => (groups.length ? String(groups.reduce((sum, group) => sum + group.rows.length, 0)) : undefined);
+  const tabs = deckTabs({
+    panels,
+    visibility,
+    interactivePills: !embed,
+    counts: {
+      models: count(codingRoster),
+      media: count(mediaRoster),
+      modules: moduleCount ? String(moduleCount) : undefined,
+      activity: can.headline_stats ? `${formatInt(facts.days)} d` : undefined,
+      standing: rankState?.value,
+    },
+  });
+
   return (
-    <section className="vprofile">
-      <a className="vprofile-back" href="/">
-        <span aria-hidden="true">&#8592;</span> Leaderboard
-      </a>
-      <ProfilePanelGrid panels={panels} climbing={climbing} />
-    </section>
+    <div className="vu-root" data-vu-theme={theme}>
+      {embed ? <EmbedBridge fit={embed === "fit"} /> : null}
+      <MotionGovernor />
+      <section className="vprofile">
+        {embed ? null : (
+          <a className="vprofile-back" href="/">
+            <span aria-hidden="true">&#8592;</span> Leaderboard
+          </a>
+        )}
+        {isDemo ? <DemoBanner key="demo" /> : null}
+        {isDemo && !embed ? <DemoViewSwitch tier={visibility.tier} /> : null}
+        {embed || (isDemo && !isOwner) ? null : (
+          <OwnerVisibility handle={profile.handle} tier={visibility.tier} mode={isDemo ? "demo" : "live"} audiences={visibility.audiences} />
+        )}
+        <ProfileTop
+          handle={profile.handle} accent={heroAccent} bio={userBio} embed={Boolean(embed)}
+          identity={read.identity.label}
+          identityVerified={Boolean(profile.identityVerified)}
+          identityProvider={profile.identityProvider}
+          signalTier={read.tier}
+          signalHint={read.hint}
+          tierChip={tierRaw} pulse={top.pulse} metrics={top.metrics}
+          hexagon={hexagon ? <VibeHexagonInstrument hexagon={hexagon} accent={heroAccent} initialAxis={axis} /> : null}
+          hexagonPill={pill("hexagon")} metricsPill={pill("headline_stats")} profilePill={pill("profile_public")}
+        />
+        <ProfileDeck tabs={tabs} />
+        {/* A migrated (account-linked) profile carries the door to its C0VIBE face: the cube flip. */}
+        {profile.accountLinked && !embed ? <FlipToC0vibe handle={profile.handle} key="flip" /> : null}
+        {embed ? null : (
+          <C0vibeBand
+            handle={profile.handle} joinHref={C0VIBE_JOIN_HREF} migrateHref={C0VIBE_MIGRATE_HREF} providerCount={PROVIDERS.length}
+            accountLinked={Boolean(profile.accountLinked)}
+            identityVerified={Boolean(profile.identityVerified)}
+            identityProvider={profile.identityProvider}
+            key="cta"
+          />
+        )}
+      </section>
+    </div>
   );
 }

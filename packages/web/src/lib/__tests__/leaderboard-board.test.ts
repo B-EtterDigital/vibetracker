@@ -207,6 +207,6 @@ test("rankings fixtures: a top-3 card and its labels derive exactly from the dat
 test("profile page fetches category ranks and renders the placements panel near identity", () => {
   assert.match(profilePage, /import \{ ProfileRankings \}/);
   assert.match(profilePage, /import \{ fetchCategoryRanks \} from "\.\.\/\.\.\/\.\.\/lib\/leaderboard-data"/);
-  assert.match(profilePage, /const categoryRanks = isDemo \? \[\] : await loadCategoryRanks\(profile\.handle, fetchCategoryRanks\)/);
-  assert.match(profilePage, /if \(categoryRanks\.length\) add\("hero", "full", <ProfileRankings ranks=\{categoryRanks\} key="rankings" \/>\)/);
+  assert.match(profilePage, /const categoryRanks = isDemo \|\| !can\.leaderboard_rank \? \[\] : await loadCategoryRanks\(profile\.handle, fetchCategoryRanks\)/);
+  assert.match(profilePage, /if \(categoryRanks\.length\) add\("hero", "full", <ProfileRankings ranks=\{categoryRanks\} showCost=\{showCost\} key="rankings" \/>\)/);
 });

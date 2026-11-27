@@ -80,6 +80,6 @@ test("loadCategoryRanks degrades a rejecting fetch to [] and breadcrumbs the fal
 
 test("profile route consumes ranks through the injected seam and only renders the panel when non-empty", () => {
   assert.match(pageSource, /export const loadCategoryRanks = /);
-  assert.match(pageSource, /const categoryRanks = isDemo \? \[\] : await loadCategoryRanks\(profile\.handle, fetchCategoryRanks\)/);
-  assert.match(pageSource, /if \(categoryRanks\.length\) add\("hero", "full", <ProfileRankings ranks=\{categoryRanks\} key="rankings" \/>\)/);
+  assert.match(pageSource, /const categoryRanks = isDemo \|\| !can\.leaderboard_rank \? \[\] : await loadCategoryRanks\(profile\.handle, fetchCategoryRanks\)/);
+  assert.match(pageSource, /if \(categoryRanks\.length\) add\("hero", "full", <ProfileRankings ranks=\{categoryRanks\} showCost=\{showCost\} key="rankings" \/>\)/);
 });

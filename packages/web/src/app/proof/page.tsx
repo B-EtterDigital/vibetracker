@@ -9,7 +9,7 @@ import {
   type EvidenceVerificationBridge,
   type EvidenceVerificationGate,
 } from "../../lib/evidence-cockpit";
-import { getProfile } from "../../lib/data";
+import { getPublicProfile as getProfile } from "../../lib/profile-public";
 import { LiveProofWorkbench } from "./live-proof-workbench";
 import { buildLiveProofSnapshot, sanitizeProofHandle } from "./live-proof-snapshot";
 import { buildProofVerdict } from "./proof-verdict";

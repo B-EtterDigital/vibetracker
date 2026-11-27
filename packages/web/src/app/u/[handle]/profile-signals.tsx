@@ -14,7 +14,9 @@ function fmtUsd(n: number): string {
   return `$${Math.round(n)}`;
 }
 
-export function SkillSignals({ signals, apiCost }: { signals: ProfileSignals; apiCost: string }) {
+// showCost false: the owner has not shared cost with this viewer. The cost reference and the
+// subscription footprint (a statement about spending) are left out; the measured reads stay.
+export function SkillSignals({ signals, apiCost, showCost = true }: { signals: ProfileSignals; apiCost: string; showCost?: boolean }) {
   const { humanRatio, cacheReuse, agentCount, crossProviderDays, shipRate, mediaGenerations, footprint } = signals;
 
   // Three tiers of honesty per read: `self` = the viber declared it (a truth the data can't reveal),
@@ -89,13 +91,15 @@ export function SkillSignals({ signals, apiCost }: { signals: ProfileSignals; ap
 
       {/* Archetype now headlines the Viber identity plate above — this panel keeps the measured
           reads and the quiet cost reference, full-width. */}
-      <div className="vsignals-hero vsignals-hero--slim">
-        <div className="vsignals-cost" title="What this usage would cost at published API prices, without a subscription. Not what you paid.">
-          <span className="vsignals-cost-eyebrow">API-equivalent cost</span>
-          <strong className="vsignals-cost-value">{apiCost}</strong>
-          <span className="vsignals-cost-note">reference only — at API list prices, no subscription. Burning budget isn&apos;t the signal.</span>
+      {showCost ? (
+        <div className="vsignals-hero vsignals-hero--slim">
+          <div className="vsignals-cost" title="What this usage would cost at published API prices, without a subscription. Not what you paid.">
+            <span className="vsignals-cost-eyebrow">API-equivalent cost</span>
+            <strong className="vsignals-cost-value">{apiCost}</strong>
+            <span className="vsignals-cost-note">reference only — at API list prices, no subscription. Burning budget isn&apos;t the signal.</span>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {reads.length ? (
         <div className="vsignals-grid">
@@ -116,7 +120,7 @@ export function SkillSignals({ signals, apiCost }: { signals: ProfileSignals; ap
         </div>
       ) : null}
 
-      {signals.declaredSubs ? (
+      {!showCost ? null : signals.declaredSubs ? (
         <div className="vsignals-footprint">
           <span className="vsignals-footprint-head">
             subscription stack

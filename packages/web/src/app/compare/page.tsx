@@ -1,4 +1,5 @@
-import { getProfile, type ProfileView } from "../../lib/data";
+import type { ProfileView } from "../../lib/data";
+import { getPublicProfile as getProfile } from "../../lib/profile-public";
 import { CompareLab, type CompareProfileState } from "./compare-lab";
 import {
   buildCompareParticipant,

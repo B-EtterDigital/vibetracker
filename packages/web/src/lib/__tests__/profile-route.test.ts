@@ -9,6 +9,10 @@ const chart = readFileSync("packages/web/src/app/u/[handle]/profile-chart.tsx", 
 const styles = readFileSync("packages/web/src/app/u/[handle]/profile.css", "utf8");
 const readoutStyles = readFileSync("packages/web/src/app/u/[handle]/profile-readout.css", "utf8");
 const hero = readFileSync("packages/web/src/app/u/[handle]/profile-hero.tsx", "utf8");
+// The top band (2026-11-27): identity, the Vibe Hexagon and the headline numbers in one band.
+const top = readFileSync("packages/web/src/app/u/[handle]/profile-top.tsx", "utf8");
+const topStyles = readFileSync("packages/web/src/app/u/[handle]/profile-top.css", "utf8");
+const layoutModule = readFileSync("packages/web/src/app/u/[handle]/profile-layout.tsx", "utf8");
 const heroStyles = readFileSync("packages/web/src/app/u/[handle]/profile-hero.css", "utf8");
 const cta = readFileSync("packages/web/src/app/u/[handle]/profile-cta.tsx", "utf8");
 const heat = readFileSync("packages/web/src/app/u/[handle]/profile-heatmap.tsx", "utf8");
@@ -149,7 +153,16 @@ test("public profile route reveals panels from deterministic signal depth", () =
 // The identity surface and the closing CTA moved out of panels.tsx into their own modules
 // (profile-hero.tsx / profile-cta.tsx) when the profile took on the C0LINK hero language.
 test("profile hero carries the identity surface, the full discipline set, and the C0VIBE doors", () => {
-  assert.match(page, /<ProfileHero/);
+  // The tall banner hero was replaced by the top band on founder order 2026-11-27 ("get the
+  // hexagon to the top area"). The locked identity pieces live on in it: starfield, square
+  // avatar with its ring and tier chip, the handle and the verified badge.
+  assert.match(page, /<ProfileTop/);
+  assert.doesNotMatch(page, /<ProfileHero\b/);
+  assert.match(top, /vhero-banner-art/);
+  assert.match(top, /vhero-avatar-ring/);
+  assert.match(top, /vhero-avatar-tier/);
+  assert.match(top, /vtop-handle/);
+  assert.match(top, /data-kind=\{identityVerified \? "verified" : "cli"\}/);
   assert.match(page, /const C0VIBE_JOIN_HREF = "https:\/\/c0vibe\.app"/);
   assert.match(page, /const C0VIBE_MIGRATE_HREF = "\/cli-login"/);
   assert.match(hero, /export function ProfileHero/);
@@ -188,7 +201,12 @@ test("profile first read compresses lifetime scale and puts current evidence bef
   assert.match(hero, /current 30-day read follows/);
   assert.match(hero, /export function ProfileHeroEvidence/);
   assert.match(hero, /What sits behind this profile/);
-  assert.match(page, /<ProfileHero[\s\S]*<ProfileReadout[\s\S]*<ProfileHeroEvidence/);
+  // One band on top, then the deck. The 30-day readout is a cost read, registered for the
+  // Activity tab only when the owner shares cost.
+  assert.match(page, /if \(showCost\) \{[\s\S]*<ProfileReadout[\s\S]*<ProfileTop[\s\S]*<ProfileDeck tabs=\{tabs\}/);
+  assert.match(page, /hexagon=\{hexagon \? <VibeHexagonInstrument hexagon=\{hexagon\} accent=\{heroAccent\} initialAxis=\{axis\} \/> : null\}/);
+  assert.match(layoutModule, /readout: "activity"/);
+  assert.match(topStyles, /\.vhex-pane \{[\s\S]*grid-area: 1 \/ 1/);
   assert.match(heroStyles, /\.vhero-banner \{[\s\S]*min-height: clamp\(420px, 62vh, 780px\)/);
   assert.match(heroStyles, /\.vhero-metrics \{[\s\S]*repeat\(4/);
   assert.match(heroStyles, /@media \(max-width: 760px\) \{[\s\S]*min-height: 260px/);
@@ -470,7 +488,9 @@ test("profile chart supports range controls, pointer inspection, and keyboard in
 });
 
 test("delta scope compares adjacent real usage windows without mixing trust signals", () => {
-  assert.match(page, /<UsageTelemetry days=\{profile\.usageDays\} providers=\{chartSeries\}/);
+  // `shown` is the profile with every amount zeroed unless the owner shares cost.
+  assert.match(page, /<UsageTelemetry days=\{shown\.usageDays\} providers=\{chartSeries\} showCost=\{showCost\}/);
+  assert.match(page, /const shown = showCost \? profile : stripCost\(profile\)/);
   assert.match(telemetryModel, /export type TelemetryRange = 7 \| 30 \| 90/);
   assert.match(telemetryModel, /const previousEnd = currentStart - DAY_MS/);
   assert.match(telemetryModel, /const previousStart = previousEnd - \(range - 1\) \* DAY_MS/);
@@ -764,10 +784,11 @@ test("formatNativeCounts reuses the ledger formatting and page.tsx folds it onto
 
   // page.tsx aggregates deep stats by the shared brand fold and feeds the SAME formatter into deep.
   assert.match(page, /Per-tool DEEP STATS for the My Tools dock/);
-  assert.match(page, /for \(const r of profile\.providerDays\)/);
+  assert.match(page, /for \(const r of shown\.providerDays\)/);
   assert.match(page, /for \(const r of profile\.providerModels\)/);
   assert.match(page, /formatNativeCounts\(\(profile\.nativeMetrics \?\? \[\]\)\.filter\(\(m\) => canonicalToolBrandId\(m\.provider\) === brand\.id\)\)/);
-  assert.match(page, /<ToolbarDock brands=\{brands\} handle=\{profile\.handle\}/);
+  // Tool logos ride with the models of their kind, so the dock gets the brands this viewer may see.
+  assert.match(page, /<ToolbarDock brands=\{dockBrands\} handle=\{profile\.handle\}/);
 });
 
 test("toolStatementsFor loads identity tool statements from a mocked supabase client", async () => {
@@ -838,7 +859,8 @@ test("per-tool statement folding is deterministic when raw ids collide on one br
 test("page folds statements through the shared canonicalToolBrandId helper, not a mirrored alias map", () => {
   assert.doesNotMatch(page, /TOOL_STATEMENT_ALIAS/);       // the mirrored alias map is gone (FIX A dedup)
   assert.match(page, /canonicalToolBrandId\(s\.toolId\)/); // statements fold through the shared helper
-  assert.match(page, /<ToolbarDock brands=\{brands\} handle=\{profile\.handle\}/);
+  // Tool logos ride with the models of their kind, so the dock gets the brands this viewer may see.
+  assert.match(page, /<ToolbarDock brands=\{dockBrands\} handle=\{profile\.handle\}/);
   // data.ts still loads statements off the resolved identity, guarded for the additive table.
   assert.match(dataLib, /const toolStatements = identity\?\.id \? await toolStatementsFor\(identity\.id\) : \[\]/);
   assert.match(dataLib, /reportOptionalFallback\("profile\.tool-statements\.fallback", error\)/);

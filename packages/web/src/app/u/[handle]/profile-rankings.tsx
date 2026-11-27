@@ -6,7 +6,7 @@
 import type { CategoryRank } from "../../../lib/leaderboard-contract.ts";
 import { disciplineLabel, formatBoardUsd, isTopThree } from "../../leaderboard-params.ts";
 
-export function ProfileRankings({ ranks }: { ranks: CategoryRank[] }) {
+export function ProfileRankings({ ranks, showCost = true }: { ranks: CategoryRank[]; showCost?: boolean }) {
   if (!ranks.length) return null;
 
   return (
@@ -22,7 +22,7 @@ export function ProfileRankings({ ranks }: { ranks: CategoryRank[] }) {
               <b className="vrank-pos" data-top3={top ? "true" : undefined}>#{rank.rank}</b>
               <span className="vrank-cat">{disciplineLabel(rank.category).toUpperCase()}</span>
               <span className="vrank-of">of {rank.of} vibers</span>
-              <span className="vrank-usd">{formatBoardUsd(rank.usd)}</span>
+              {showCost ? <span className="vrank-usd">{formatBoardUsd(rank.usd)}</span> : null}
             </div>
           );
         })}

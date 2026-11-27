@@ -1,0 +1,524 @@
+/* Profile top band, Vibe Hexagon, section deck, module summaries and visibility controls.
+   Added 2026-11-27 (founder order: hexagon to the top, animated, answers on hover, no lag, deeper
+   but not overwhelming, a visibility switch for everything shown).
+
+   Everything here reads its colours from the --vu-* tokens below, so dark and light are the same
+   rules with different values. Motion is transform and opacity only. Anything that loops is
+   paused while the page is idle or the element is off screen (html[data-vu-motion="idle"]). */
+
+.vprofile {
+  --vu-ink: #eef7f4;
+  --vu-ink-2: rgba(217, 255, 242, 0.74);
+  --vu-ink-3: rgba(217, 255, 242, 0.52);
+  --vu-surface: #0b1217;
+  --vu-surface-2: #101a20;
+  --vu-glass: rgba(9, 15, 19, 0.82);
+  --vu-line: rgba(217, 255, 242, 0.13);
+  --vu-line-2: rgba(217, 255, 242, 0.26);
+  --vu-accent: #2ee8d6;
+  --vu-art-opacity: 0.5;
+  --vu-scrim: linear-gradient(90deg, rgba(5, 9, 12, 0.94) 0%, rgba(5, 9, 12, 0.72) 46%, rgba(5, 9, 12, 0.86) 100%);
+  /* Axis colours are neon on dark. On paper they are mixed toward ink so text stays readable. */
+  --vu-ax-keep: 100%;
+  --vu-ax-mix: #ffffff;
+  --vu-ok: #36e39b;
+  --vu-warn: #ffc64d;
+  --vu-off: #ff7768;
+}
+[data-vu-theme="light"] .vprofile {
+  --vu-ink: #0c1418;
+  --vu-ink-2: rgba(12, 20, 24, 0.78);
+  --vu-ink-3: rgba(12, 20, 24, 0.6);
+  --vu-surface: #ffffff;
+  --vu-surface-2: #f1f5f4;
+  --vu-glass: rgba(255, 255, 255, 0.9);
+  --vu-line: rgba(12, 20, 24, 0.12);
+  --vu-line-2: rgba(12, 20, 24, 0.28);
+  --vu-accent: #0b8177;
+  --vu-art-opacity: 0;
+  --vu-scrim: linear-gradient(90deg, #ffffff 0%, rgba(255, 255, 255, 0.86) 100%);
+  --vu-ax-keep: 56%;
+  --vu-ax-mix: #0c1418;
+  --vu-ok: #0b7a4f;
+  --vu-warn: #8a5a00;
+  --vu-off: #b3261e;
+}
+
+/* ------------------------------------------------------------------ top band */
+
+.vtop.vhero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(300px, 0.72fr) minmax(0, 2fr);
+  gap: clamp(18px, 2.4vw, 34px);
+  align-items: center;
+  padding: clamp(18px, 2.4vw, 32px);
+  border: 2px solid color-mix(in srgb, var(--vhero-accent) 26%, var(--vu-line-2));
+  border-radius: 0;
+  background: var(--vu-surface);
+  overflow: hidden;
+}
+.vtop .vhero-banner-art { opacity: var(--vu-art-opacity); z-index: -3; }
+.vtop-wash {
+  position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(60% 130% at 0% 100%, color-mix(in srgb, var(--vhero-accent) 26%, transparent), transparent 62%),
+    var(--vu-scrim);
+}
+.vtop-grid {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5;
+  background-image:
+    linear-gradient(var(--vu-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--vu-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(70% 90% at 68% 50%, #000, transparent 78%);
+  -webkit-mask-image: radial-gradient(70% 90% at 68% 50%, #000, transparent 78%);
+}
+/* The banner and avatar previews sit quietly under the identity, not over the instrument. */
+.vtop .vhero-custom { position: static; justify-content: flex-start; opacity: 0.72; }
+.vtop .vhero-custom:hover, .vtop .vhero-custom:focus-within { opacity: 1; }
+.vtop .vhero-custom-note { text-align: left; }
+
+.vtop-id { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.vtop-who { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.vtop .vhero-avatar { width: clamp(64px, 6vw, 84px); }
+.vtop-names { min-width: 0; }
+.vtop-eyebrow {
+  margin: 0 0 6px; color: var(--vu-accent);
+  font: 600 10.5px/1 var(--vp-mono); letter-spacing: 0.28em; text-transform: uppercase;
+}
+.vtop-handle {
+  margin: 0; color: var(--vu-ink);
+  font: 800 clamp(1.05rem, calc(21rem / var(--len, 12)), 2.35rem) / 1.04 var(--vp-mono); letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+/* Only a very long handle may break; it still shows in full. */
+.vtop-handle[data-long] { white-space: normal; overflow-wrap: anywhere;
+}
+.vtop-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.vtop-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px;
+  border: 1px solid var(--vu-line-2); background: var(--vu-glass); color: var(--vu-ink-2);
+  font: 700 10px/1 var(--vp-mono); letter-spacing: 0.1em; text-transform: uppercase;
+}
+.vtop-badge i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.vtop-badge[data-kind="verified"] { color: var(--vu-ok); border-color: color-mix(in srgb, var(--vu-ok) 50%, transparent); }
+.vtop-badge[data-kind="specialty"] {
+  color: color-mix(in srgb, var(--vhero-accent) var(--vu-ax-keep), var(--vu-ax-mix));
+  border-color: color-mix(in srgb, var(--vhero-accent) 55%, transparent);
+}
+.vtop-pulse {
+  display: grid; grid-template-columns: 8px minmax(0, 1fr); align-items: baseline; gap: 5px 10px; margin: 0; padding: 0;
+  list-style: none; color: var(--vu-ink-2); font: 500 12px/1.4 var(--vp-mono);
+}
+.vtop-pulse li { display: contents; }
+.vtop-pulse li > span { grid-column: 2; }
+.vtop-pulse b { color: var(--vu-ink); font-weight: 700; }
+.vtop-pulse-dot {
+  position: relative; width: 8px; height: 8px; border-radius: 50%; align-self: center;
+  background: var(--vu-ink-3);
+}
+.vtop-pulse-dot[data-fresh="true"] { background: var(--vu-ok); }
+.vtop-pulse-dot[data-fresh="true"]::after {
+  content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 2px solid var(--vu-ok);
+  animation: vhex-ping 2.6s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+.vtop-bio {
+  margin: 0; max-width: 46ch; color: var(--vu-ink-2); font: 400 13.5px/1.55 ui-sans-serif, system-ui, sans-serif;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.vtop-hex { min-width: 0; }
+
+/* ---- headline numbers ---- */
+.vtop-kpis {
+  grid-column: 1 / -1; display: grid; margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  border-top: 1px solid var(--vu-line-2);
+}
+.vtop-kpi { position: relative; min-width: 0; padding: 14px 14px 2px 0; }
+.vtop-kpi + .vtop-kpi { padding-left: 14px; border-left: 1px solid var(--vu-line); }
+.vtop-kpi dt {
+  color: var(--vu-ink-3); font: 600 9.5px/1.2 var(--vp-mono); letter-spacing: 0.1em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.vtop-kpi dd {
+  margin: 7px 0 3px; color: var(--vu-ink);
+  font: 800 clamp(1.2rem, 1.9vw, 1.65rem) / 1 var(--vp-mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+}
+.vtop-kpi p { margin: 0; color: var(--vu-ink-3); font: 400 11px/1.35 var(--vp-mono); }
+.vtop-kpi[data-lead="true"] dd { color: var(--vu-accent); }
+.vtop-block { position: relative; }
+
+/* ------------------------------------------------------------------ hexagon */
+
+.vhex {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(230px, 0.9fr);
+  gap: clamp(10px, 1.6vw, 22px); align-items: center; min-width: 0;
+}
+.vhex-stage { position: relative; width: 100%; max-width: 560px; aspect-ratio: 6 / 5; margin: 0 auto; }
+.vhex-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.vhex-ring { fill: none; stroke: var(--vu-line); stroke-width: 1; }
+.vhex-ring[data-outer] { stroke: var(--vu-line-2); stroke-width: 1.5; }
+.vhex-spoke { stroke: var(--vu-line); stroke-width: 1; pointer-events: none; transition: stroke 180ms ease; }
+.vhex-spoke[data-on] { stroke: color-mix(in srgb, var(--vhex-ax) var(--vu-ax-keep), var(--vu-ax-mix)); stroke-width: 2; }
+.vhex-sector {
+  fill: var(--vhex-ax); opacity: 0; cursor: pointer; pointer-events: all;
+  transition: opacity 180ms ease;
+}
+.vhex-sector[data-on] { opacity: 0.17; }
+.vhex-shape-fill {
+  fill: color-mix(in srgb, var(--vhex-hot) 17%, transparent); stroke: none; pointer-events: none;
+  transition: fill 220ms ease;
+}
+.vhex-shape {
+  fill: none; stroke: color-mix(in srgb, var(--vhex-hot) var(--vu-ax-keep), var(--vu-ax-mix)); stroke-width: 2.4; stroke-linejoin: round; pointer-events: none;
+  transition: stroke 220ms ease;
+}
+.vhex-shape, .vhex-shape-fill {
+  transform-box: view-box; transform-origin: 50% 50%;
+  animation: vhex-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.12s both;
+}
+.vhex-vertex {
+  fill: var(--vu-surface); stroke: color-mix(in srgb, var(--vhex-ax) var(--vu-ax-keep), var(--vu-ax-mix)); stroke-width: 2.6; pointer-events: none;
+  transform-box: fill-box; transform-origin: center;
+  transition: scale 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: vhex-pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(0.55s + var(--i) * 70ms);
+}
+.vhex-vertex[data-on] { scale: 1.75; fill: var(--vhex-ax); }
+.vhex-vertex[data-empty] { fill: none; stroke-dasharray: 2.5 2.5; }
+
+.vhex-sweep-clip {
+  position: absolute; inset: 0; pointer-events: none;
+  clip-path: polygon(50% 12.5%, 77.06% 31.25%, 77.06% 68.75%, 50% 87.5%, 22.94% 68.75%, 22.94% 31.25%);
+}
+.vhex-sweep {
+  position: absolute; left: 50%; top: 50%; height: 80%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 76%, color-mix(in srgb, var(--vhex-accent) 30%, transparent) 100%);
+  animation: vhex-spin 9s linear infinite; will-change: transform;
+}
+.vhex-pulse {
+  position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; pointer-events: none;
+  border: 2px solid var(--vhex-ax);
+  animation: vhex-ping 2.8s cubic-bezier(0.2, 0.6, 0.3, 1) 1.2s infinite both;
+}
+.vhex[data-live="false"] .vhex-sweep,
+.vhex[data-live="false"] .vhex-pulse { animation-play-state: paused; }
+
+.vhex-node {
+  position: absolute; display: grid; gap: 3px; padding: 4px 6px; border: 0; background: none; cursor: pointer;
+  color: var(--vu-ink-2); font: 700 9.5px/1 var(--vp-mono); letter-spacing: 0.12em; text-transform: uppercase;
+  white-space: nowrap;
+  transition: opacity 180ms ease, scale 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: vhex-fade 0.5s ease both; animation-delay: calc(0.6s + var(--i) * 70ms);
+}
+.vhex-node b {
+  color: color-mix(in srgb, var(--vhex-ax) var(--vu-ax-keep), var(--vu-ax-mix));
+  font: 800 clamp(15px, 1.5vw, 21px) / 1 var(--vp-mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+}
+.vhex-node[data-side="top"] { translate: -50% -100%; text-align: center; justify-items: center; }
+.vhex-node[data-side="bottom"] { translate: -50% 0; text-align: center; justify-items: center; }
+.vhex-node[data-side="right"] { translate: 0 -50%; text-align: left; justify-items: start; }
+.vhex-node[data-side="left"] { translate: -100% -50%; text-align: right; justify-items: end; }
+.vhex[data-active] .vhex-node:not([data-on]) { opacity: 0.4; }
+.vhex-node[data-on] { scale: 1.08; color: var(--vu-ink); }
+.vhex-node:focus-visible { outline: 2px solid var(--vhex-ax); outline-offset: 2px; }
+
+/* ---- detail card: every pane shares one grid cell, so swapping never moves the layout ---- */
+.vhex-card {
+  position: relative; display: grid; min-width: 0; padding: 16px 16px 14px;
+  border: 1px solid var(--vu-line-2); background: var(--vu-glass);
+}
+.vhex-card::before {
+  content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 2px;
+  background: var(--vhex-hot); transition: background-color 220ms ease;
+}
+.vhex-pane {
+  grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; gap: 10px;
+  opacity: 0; visibility: hidden; translate: 0 6px;
+  transition: opacity 200ms ease, translate 200ms ease, visibility 0s linear 200ms;
+}
+.vhex-pane[data-on] { opacity: 1; visibility: visible; translate: 0 0; transition-delay: 0s; }
+.vhex-pane-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 5px 12px; }
+.vhex-pane-kicker {
+  display: flex; align-items: center; gap: 7px; margin: 0; color: var(--vu-ink);
+  font: 800 12px/1 var(--vp-mono); letter-spacing: 0.16em; text-transform: uppercase;
+}
+.vhex-pane-kicker i { width: 9px; height: 9px; background: var(--vhex-ax, var(--vhex-accent)); }
+.vhex-pane-question { margin: 0; color: var(--vu-ink-3); font: 400 11.5px/1.3 var(--vp-mono); }
+.vhex-pane-grade {
+  margin: 0; text-align: right; white-space: nowrap;
+  color: color-mix(in srgb, var(--vhex-ax) var(--vu-ax-keep), var(--vu-ax-mix));
+  font: 700 10px/1.3 var(--vp-mono); letter-spacing: 0.14em; text-transform: uppercase;
+}
+.vhex-pane-score { margin: 0; display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.vhex-pane-score b {
+  color: color-mix(in srgb, var(--vhex-ax) var(--vu-ax-keep), var(--vu-ax-mix));
+  font: 800 30px/0.9 var(--vp-mono); letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+}
+.vhex-pane-score span { color: var(--vu-ink-3); font: 600 10px/1 var(--vp-mono); letter-spacing: 0.08em; }
+.vhex-meter { height: 3px; background: var(--vu-line); overflow: hidden; }
+.vhex-meter i { display: block; height: 100%; background: var(--vhex-ax); transform-origin: 0 50%; }
+.vhex-pane-headline { margin: 0; color: var(--vu-ink); font: 600 14px/1.4 var(--vp-mono); }
+.vhex-pane-sub {
+  margin: 2px 0 -4px; color: var(--vu-ink-3);
+  font: 600 9.5px/1 var(--vp-mono); letter-spacing: 0.16em; text-transform: uppercase;
+}
+.vhex-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; }
+.vhex-rows > * {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0;
+  padding: 5px 0; border-top: 1px solid var(--vu-line);
+  color: var(--vu-ink-2); font: 400 12px/1.3 var(--vp-mono);
+}
+.vhex-rows dt, .vhex-rows span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vhex-rows dd, .vhex-rows b { margin: 0; color: var(--vu-ink); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vhex-delta { margin: auto 0 0; padding-top: 4px; color: var(--vu-ink-3); font: 500 11px/1.4 var(--vp-mono); }
+.vhex-delta i { margin-right: 6px; font-style: normal; font-size: 9px; }
+.vhex-delta[data-direction="up"] { color: var(--vu-ok); }
+.vhex-delta[data-direction="down"] { color: var(--vu-off); }
+
+.vhex-ladder { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+.vhex-ladder li {
+  display: grid; grid-template-columns: 15ch minmax(0, 1fr) 3ch; align-items: center; gap: 10px;
+  color: var(--vu-ink-2); font: 600 10.5px/1 var(--vp-mono); letter-spacing: 0.08em; text-transform: uppercase;
+}
+.vhex-ladder i { height: 4px; background: var(--vu-line); overflow: hidden; }
+.vhex-ladder em { display: block; height: 100%; background: var(--vhex-ax); transform-origin: 0 50%; }
+.vhex-ladder b { color: var(--vu-ink); text-align: right; font-variant-numeric: tabular-nums; }
+.vhex-rest-foot { margin: auto 0 0; color: var(--vu-ink-3); font: 400 11px/1.5 var(--vp-mono); }
+.vhex-rest-foot span { display: block; }
+
+@keyframes vhex-rise { from { opacity: 0; transform: scale(0.14); } to { opacity: 1; transform: scale(1); } }
+@keyframes vhex-pop { from { opacity: 0; scale: 0.2; } to { opacity: 1; } }
+@keyframes vhex-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vhex-spin { to { transform: rotate(360deg); } }
+@keyframes vhex-ping {
+  0% { transform: scale(0.7); opacity: 0.9; }
+  75%, 100% { transform: scale(3.2); opacity: 0; }
+}
+
+/* ------------------------------------------------------------------ section deck */
+
+.vdeck { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.vdeck-bar {
+  display: flex; align-items: stretch; gap: 0; overflow-x: auto; scrollbar-width: none;
+  border-bottom: 2px solid var(--vu-line-2);
+}
+.vdeck-bar::-webkit-scrollbar { display: none; }
+.vdeck-tab {
+  position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px;
+  padding: 13px 16px 12px; border: 0; background: none; cursor: pointer;
+  color: var(--vu-ink-3); font: 700 11.5px/1 var(--vp-mono); letter-spacing: 0.16em; text-transform: uppercase;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+.vdeck-tab::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--vu-accent);
+  transform: scaleX(0); transform-origin: 50% 50%; transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.vdeck-tab:hover { color: var(--vu-ink); background: color-mix(in srgb, var(--vu-accent) 7%, transparent); }
+.vdeck-tab[aria-selected="true"] { color: var(--vu-ink); }
+.vdeck-tab[aria-selected="true"]::after { transform: scaleX(1); }
+.vdeck-tab:focus-visible { outline: 2px solid var(--vu-accent); outline-offset: -2px; }
+.vdeck-tab small { color: var(--vu-ink-3); font: 500 10px/1 var(--vp-mono); letter-spacing: 0; }
+.vdeck-panel { min-width: 0; animation: vdeck-in 0.26s ease-out both; }
+.vdeck-panel[hidden] { display: none; }
+.vdeck-lede { margin: 0 0 14px; max-width: 70ch; color: var(--vu-ink-2); font: 400 13px/1.55 ui-sans-serif, system-ui, sans-serif; }
+.vdeck-lede .vvis-pill { margin-left: 10px; vertical-align: 1px; }
+@keyframes vdeck-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ------------------------------------------------------------------ model roster */
+
+.vroster { border: 2px solid var(--vu-line-2); background: var(--vu-surface); padding: 16px 18px 12px; }
+.vroster-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin-bottom: 10px; }
+.vroster-title { margin: 0; color: var(--vu-ink); font: 800 13px/1 var(--vp-mono); letter-spacing: 0.18em; text-transform: uppercase; }
+.vroster-sub { color: var(--vu-ink-3); font: 400 11px/1.3 var(--vp-mono); }
+.vroster-group + .vroster-group { margin-top: 14px; }
+.vroster-group-name {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: var(--vu-ink-2);
+  font: 700 10px/1 var(--vp-mono); letter-spacing: 0.16em; text-transform: uppercase;
+}
+.vroster-group-name i { width: 8px; height: 8px; background: var(--vroster-c, var(--vu-accent)); }
+.vroster-list { margin: 0; padding: 0; list-style: none; }
+.vroster-row {
+  display: grid; grid-template-columns: 2.4ch minmax(0, 1.5fr) minmax(60px, 1fr) 5ch auto; align-items: center; gap: 12px;
+  padding: 7px 0; border-top: 1px solid var(--vu-line);
+  color: var(--vu-ink-2); font: 400 12.5px/1.2 var(--vp-mono);
+}
+.vroster-rank { color: var(--vu-ink-3); font-variant-numeric: tabular-nums; }
+.vroster-name { color: var(--vu-ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vroster-bar { height: 5px; background: var(--vu-line); overflow: hidden; }
+.vroster-bar i { display: block; height: 100%; background: var(--vroster-c, var(--vu-accent)); transform-origin: 0 50%; }
+.vroster-share { color: var(--vu-ink); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.vroster-meta { color: var(--vu-ink-3); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vroster-more { margin: 8px 0 0; color: var(--vu-ink-3); font: 400 11px/1.4 var(--vp-mono); }
+.vroster-minor { margin-top: 12px; border-top: 1px solid var(--vu-line); }
+.vroster-minor > .vroster-group { margin-top: 12px; }
+.vroster details > summary {
+  cursor: pointer; list-style: none; padding: 8px 0 2px; color: var(--vu-accent);
+  font: 700 10.5px/1 var(--vp-mono); letter-spacing: 0.12em; text-transform: uppercase;
+}
+.vroster details > summary::-webkit-details-marker { display: none; }
+
+/* ------------------------------------------------------------------ module summaries */
+
+.veco { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.veco-card {
+  position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 18px;
+  border: 2px solid var(--vu-line-2); background: var(--vu-surface);
+}
+.veco-card::before { content: ""; position: absolute; left: -2px; top: -2px; width: 44px; height: 2px; background: var(--veco-c, var(--vu-accent)); }
+.veco-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.veco-name { margin: 0; color: var(--vu-ink); font: 800 14px/1 var(--vp-mono); letter-spacing: 0.04em; }
+.veco-tag {
+  padding: 3px 7px; border: 1px solid var(--vu-line-2); color: var(--vu-ink-3);
+  font: 700 9px/1 var(--vp-mono); letter-spacing: 0.14em; text-transform: uppercase;
+}
+.veco-what { margin: 0; color: var(--vu-ink-2); font: 400 12.5px/1.5 ui-sans-serif, system-ui, sans-serif; }
+.veco-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 0; }
+.veco-stats dt { color: var(--vu-ink-3); font: 600 9.5px/1.2 var(--vp-mono); letter-spacing: 0.14em; text-transform: uppercase; }
+.veco-stats dd { margin: 5px 0 0; color: var(--vu-ink); font: 800 22px/1 var(--vp-mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.veco-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.veco-chips li { padding: 4px 8px; border: 1px solid var(--vu-line-2); color: var(--vu-ink-2); font: 600 10.5px/1 var(--vp-mono); }
+.veco-foot { margin: auto 0 0; color: var(--vu-ink-3); font: 400 11px/1.45 var(--vp-mono); }
+.veco-card[data-state="empty"] { border-style: dashed; }
+.veco-card[data-state="empty"] .veco-what { color: var(--vu-ink-3); }
+
+/* ------------------------------------------------------------------ visibility */
+
+.vvis-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--vu-line-2);
+  background: var(--vu-glass); color: var(--vu-ink-2); cursor: pointer;
+  font: 700 9.5px/1 var(--vp-mono); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap;
+  transition: border-color 160ms ease, color 160ms ease;
+}
+.vvis-pill:hover { color: var(--vu-ink); border-color: var(--vu-accent); }
+.vvis-pill:focus-visible { outline: 2px solid var(--vu-accent); outline-offset: 2px; }
+.vvis-pill[data-static="true"] { cursor: default; }
+.vvis-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--vu-ok); }
+.vvis-pill[data-audience="friends_card"] i { background: var(--vu-warn); }
+.vvis-pill[data-audience="none"] i { background: var(--vu-off); }
+/* Owner pills sit where nothing else is drawn: above the hexagon's left shoulder, and astride
+   the rule that opens the numbers strip. */
+.vvis-corner { position: absolute; z-index: 2; }
+.vtop-hex .vvis-corner { top: 0; left: 0; }
+.vtop-kpis .vvis-corner { top: -11px; right: 0; }
+.vtop-kpis .vvis-corner .vvis-pill { background: var(--vu-surface); }
+
+.vvis-ownerbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--vu-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--vu-accent) 8%, var(--vu-surface));
+  color: var(--vu-ink-2); font: 500 12.5px/1.45 ui-sans-serif, system-ui, sans-serif;
+}
+.vvis-ownerbar p { margin: 0; flex: 1 1 260px; }
+.vvis-ownerbar b { color: var(--vu-ink); }
+.vvis-btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; text-decoration: none;
+  border: 2px solid var(--vu-accent); background: transparent; color: var(--vu-ink);
+  font: 700 10.5px/1 var(--vp-mono); letter-spacing: 0.12em; text-transform: uppercase;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.vvis-btn:hover { background: var(--vu-accent); color: var(--vu-surface); }
+.vvis-btn:focus-visible { outline: 2px solid var(--vu-ink); outline-offset: 2px; }
+.vvis-btn[disabled] { opacity: 0.5; cursor: default; }
+.vvis-btn[data-quiet="true"] { border-color: var(--vu-line-2); }
+
+.vvis-scrim {
+  position: fixed; inset: 0; z-index: 60; background: rgba(2, 4, 5, 0.6);
+  opacity: 0; pointer-events: none; transition: opacity 200ms ease;
+}
+.vvis-scrim[data-open="true"] { opacity: 1; pointer-events: auto; }
+.vvis-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 61; width: min(440px, 100vw);
+  display: flex; flex-direction: column; background: var(--vu-surface); color: var(--vu-ink);
+  border-left: 2px solid var(--vu-line-2);
+  transform: translateX(102%); visibility: hidden;
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 260ms;
+}
+.vvis-drawer[data-open="true"] { transform: none; visibility: visible; transition-delay: 0s; }
+.vvis-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 14px; border-bottom: 1px solid var(--vu-line); }
+.vvis-drawer-head h2 { margin: 0; font: 800 14px/1.1 var(--vp-mono); letter-spacing: 0.16em; text-transform: uppercase; }
+.vvis-drawer-head p { margin: 7px 0 0; color: var(--vu-ink-2); font: 400 12.5px/1.5 ui-sans-serif, system-ui, sans-serif; }
+.vvis-close {
+  flex: 0 0 auto; width: 32px; height: 32px; border: 1px solid var(--vu-line-2); background: none; color: var(--vu-ink);
+  cursor: pointer; font: 400 18px/1 var(--vp-mono);
+}
+.vvis-close:hover { border-color: var(--vu-accent); }
+.vvis-list { flex: 1 1 auto; margin: 0; padding: 4px 18px 18px; list-style: none; overflow-y: auto; }
+.vvis-item { padding: 14px 0; border-bottom: 1px solid var(--vu-line); }
+.vvis-item[data-master="true"] { padding-bottom: 16px; border-bottom: 2px solid var(--vu-line-2); }
+.vvis-item h3 { margin: 0; font: 700 13px/1.2 var(--vp-mono); }
+.vvis-item p { margin: 4px 0 10px; color: var(--vu-ink-2); font: 400 12px/1.45 ui-sans-serif, system-ui, sans-serif; }
+.vvis-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--vu-line-2); }
+.vvis-seg button {
+  padding: 9px 4px; border: 0; background: none; color: var(--vu-ink-2); cursor: pointer;
+  font: 700 10px/1.2 var(--vp-mono); letter-spacing: 0.06em; text-transform: uppercase;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.vvis-seg button + button { border-left: 1px solid var(--vu-line-2); }
+.vvis-seg button:hover { color: var(--vu-ink); }
+.vvis-seg button[aria-checked="true"] { background: var(--vu-accent); color: var(--vu-surface); }
+.vvis-seg button[aria-checked="true"][data-audience="friends_card"] { background: var(--vu-warn); }
+.vvis-seg button[aria-checked="true"][data-audience="none"] { background: var(--vu-off); }
+.vvis-seg button:focus-visible { outline: 2px solid var(--vu-ink); outline-offset: -3px; }
+.vvis-seg button[disabled] { opacity: 0.45; cursor: default; }
+.vvis-capped { margin: 8px 0 0 !important; color: var(--vu-warn) !important; font-size: 11.5px !important; }
+.vvis-status { margin: 0; padding: 12px 18px; border-top: 1px solid var(--vu-line); color: var(--vu-ink-2); font: 500 12px/1.4 var(--vp-mono); min-height: 44px; }
+.vvis-status[data-tone="error"] { color: var(--vu-off); }
+.vvis-status[data-tone="ok"] { color: var(--vu-ok); }
+
+/* ------------------------------------------------------------------ embed + light */
+
+/* Inside C0VIBE the frame carries no site chrome and no surface of its own. */
+html[data-vu-embed] body::before, html[data-vu-embed] body::after { display: none; }
+html[data-vu-embed], html[data-vu-embed] body { background: transparent !important; }
+html[data-vu-embed] .vticker-strip, html[data-vu-embed] .hdr, html[data-vu-embed] .ftr,
+html[data-vu-embed] .vflip-btn, html[data-vu-embed] .vjoin, html[data-vu-embed] .vprofile-back,
+html[data-vu-embed] .vhero-custom, html[data-vu-embed] [class*="vtooldock"] { display: none !important; }
+html[data-vu-embed] .wrap { max-width: none; padding: 0 !important; }
+html[data-vu-embed] .vprofile { padding: 0 0 8px; }
+html[data-vu-embed] .vdeck-lede, html[data-vu-embed] .vdeck-bar { padding-inline: 2px; }
+/* The host sizes the frame from the posted height, so the frame itself never scrolls. */
+html[data-vu-embed="fit"] { overflow: hidden; }
+
+/* On paper the measured instrument plates stay dark, like prints mounted on a light wall. */
+[data-vu-theme="light"] .vprofile .vprofile-panel { background-color: #0d1419; color: #eef7f4; }
+
+/* ------------------------------------------------------------------ idle + reduced motion */
+
+/* One switch for every loop on the page: no input for a few seconds, or a hidden tab, and
+   nothing animates. It resumes on the next pointer move, key press or scroll. */
+html[data-vu-motion="idle"] *,
+html[data-vu-motion="idle"] *::before,
+html[data-vu-motion="idle"] *::after { animation-play-state: paused !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vhex-sweep, .vhex-pulse, .vtop-pulse-dot::after { display: none; }
+  .vhex-shape, .vhex-shape-fill, .vhex-vertex, .vhex-node, .vdeck-panel { animation: none; }
+  .vhex-pane, .vvis-drawer, .vdeck-tab::after { transition: none; }
+}
+
+/* ------------------------------------------------------------------ narrower widths */
+
+@media (max-width: 1120px) {
+  .vtop.vhero { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .vhex { grid-template-columns: minmax(0, 1fr); }
+  .vhex-stage { max-width: 400px; }
+  .vtop-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vtop-kpi { padding: 12px 10px 10px 0; border-top: 1px solid var(--vu-line); }
+  .vtop-kpi:nth-child(-n + 2) { border-top: 0; }
+  .vtop-kpi + .vtop-kpi { padding-left: 0; border-left: 0; }
+  .vtop-kpi:nth-child(even) { padding-left: 12px; border-left: 1px solid var(--vu-line); }
+  .vroster-row { grid-template-columns: 2.2ch minmax(0, 1fr) 5ch; }
+  .vroster-bar, .vroster-meta { display: none; }
+  .vdeck-tab { padding: 12px 12px 11px; letter-spacing: 0.1em; }
+  /* The plates keep their own surface on a light page, so their dark-ink text stays readable. */
+  [data-vu-theme="light"] .vprofile .vprofile-panel { padding: 14px; border: 0; }
+}
+@media (max-width: 420px) {
+  .vhex-node { font-size: 8.5px; letter-spacing: 0.06em; padding: 3px 3px; }
+  .vtop-who { gap: 12px; }
+}

@@ -3,7 +3,7 @@
 // loading — the demo handle renders the bundled sample profile, honestly labelled.
 // Satori constraints apply: inline styles, flexbox only, no external fonts.
 import { ImageResponse } from "next/og";
-import { getProfile } from "../../../lib/data";
+import { loadProfileRows, loadVisibility } from "../../../lib/profile-public";
 import { buildDemoProfile, DEMO_HANDLE } from "../../../lib/demo-profile";
 import { formatInt, formatUsd } from "../../../lib/leaderboard";
 import { readComplexity, type ComplexityRead } from "../../../lib/profile-complexity";
@@ -42,12 +42,23 @@ function identityColor(identity: ComplexityRead["identity"]): string {
 export default async function Image({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   const isDemo = handle === DEMO_HANDLE;
-  const profile = isDemo ? buildDemoProfile() : await getProfile(handle);
+  const rows = isDemo ? buildDemoProfile() : await loadProfileRows(handle);
+  // The share image follows the same visibility as the page: a hidden profile gets the plain
+  // card, and no cost is printed unless the owner shares cost with everyone.
+  const visibility = rows && !isDemo ? await loadVisibility(rows.handle, null) : null;
+  const profile = visibility && !visibility.sections.profile_public ? null : rows;
+  const showCost = Boolean(visibility?.sections.cost_value);
+  const showStats = isDemo || Boolean(visibility?.sections.headline_stats);
   const read = profile ? readComplexity(profile, PROVIDERS) : null;
+  const tokens = profile?.totalTokens ?? 0;
   const creditsSum = profile ? profile.providers.reduce((sum, p) => sum + p.credits, 0) : 0;
-  const stats = profile && read
+  const stats = profile && read && showStats
     ? [
-        { label: "TOTAL SPENT", value: formatUsd(read.facts.usd) },
+        showCost
+          ? { label: "TOTAL SPENT", value: formatUsd(read.facts.usd) }
+          : tokens > 0
+            ? { label: "TOKENS", value: new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(tokens) }
+            : { label: "OPERATIONS", value: formatInt(read.facts.ops) },
         { label: "CREDITS", value: formatInt(profile.latest?.total_credits ?? creditsSum) },
         { label: "DAYS", value: String(read.facts.days) },
         { label: "SOURCES", value: String(read.facts.providers) },

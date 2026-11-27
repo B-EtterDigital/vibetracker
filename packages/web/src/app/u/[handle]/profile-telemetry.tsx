@@ -48,7 +48,8 @@ function initialMetric(days: ChartDay[]): TelemetryMetric {
   return "credits";
 }
 
-export function UsageTelemetry({ days, providers = [] }: { days: ChartDay[]; providers?: ProviderSeries[] }) {
+// showCost false: cost is hidden for this viewer, so the spend metric is not offered at all.
+export function UsageTelemetry({ days, providers = [], showCost = true }: { days: ChartDay[]; providers?: ProviderSeries[]; showCost?: boolean }) {
   const [range, setRange] = useState<TelemetryRange>(30);
   const [metric, setMetric] = useState<TelemetryMetric>(() => initialMetric(days));
   const model = useMemo(() => buildTelemetryModel(days, providers, range, metric), [days, providers, range, metric]);
@@ -83,7 +84,7 @@ export function UsageTelemetry({ days, providers = [] }: { days: ChartDay[]; pro
           <div className="vtelemetry-control">
             <span>metric</span>
             <div role="group" aria-label="Comparison metric">
-              {METRICS.map((item) => (
+              {METRICS.filter((item) => showCost || item.id !== "usd").map((item) => (
                 <button type="button" aria-pressed={metric === item.id} onClick={() => setMetric(item.id)} key={item.id}>
                   {item.label}
                 </button>

@@ -13,6 +13,7 @@
 //                        it never touches spend, credits, ops, or the signal score.
 
 import { useMemo, useState } from "react";
+import { t } from "../../../lib/i18n";
 
 const DAY_MS = 86_400_000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -176,7 +177,10 @@ function quartiles(values: number[]): [number, number, number] {
 
 // AI spend per day. GitHub cuts its own levels at quartiles of the active days; we do the same
 // so one $7k day cannot flatten a year of ordinary work into a single dim shade.
-export function SyncRhythm({ days }: { days: HeatDay[] }) {
+// unit "level": cost is hidden for this viewer. Each active day then carries its percentile among
+// the active days instead of an amount (see lib/profile-redact), so the calendar keeps its shape
+// and no dollar figure is drawn or sent.
+export function SyncRhythm({ days, unit = "usd" }: { days: HeatDay[]; unit?: "usd" | "level" }) {
   const view = useMemo(() => {
     const withData = days.filter((d) => d.usd > 0);
     if (!withData.length) return null;
@@ -188,7 +192,8 @@ export function SyncRhythm({ days }: { days: HeatDay[] }) {
       active.map((d) => {
         const level = d.usd > q3 ? 4 : d.usd > q2 ? 3 : d.usd > q1 ? 2 : 1;
         const opsText = d.ops > 0 ? ` · ${d.ops.toLocaleString("en-US")} ops` : "";
-        return [d.date, { level, title: `${usdLabel(d.usd)}${opsText} on ${longDate(d.date)}` }] as const;
+        const lead = unit === "usd" ? usdLabel(d.usd) : t("profile.heat.level", "Activity level {n} of 4", { n: level });
+        return [d.date, { level, title: `${lead}${opsText} on ${longDate(d.date)}` }] as const;
       }),
     );
     const { cells, months } = grid(entries, lastDate);
@@ -196,10 +201,14 @@ export function SyncRhythm({ days }: { days: HeatDay[] }) {
     return {
       cells,
       months,
-      summary: `${active.length} active days in the last year · ${usdLabel(total)} · longest streak ${longestStreak(cells)} days`,
-      label: `Daily AI spend calendar. ${active.length} active days, ${usdLabel(total)} total.`,
+      summary: unit === "usd"
+        ? `${active.length} active days in the last year · ${usdLabel(total)} · longest streak ${longestStreak(cells)} days`
+        : t("profile.heat.summary", "{n} active days in the last year · longest streak {s} days", { n: active.length, s: longestStreak(cells) }),
+      label: unit === "usd"
+        ? `Daily AI spend calendar. ${active.length} active days, ${usdLabel(total)} total.`
+        : t("profile.heat.label", "Daily AI activity calendar. {n} active days.", { n: active.length }),
     };
-  }, [days]);
+  }, [days, unit]);
 
   if (!view) return null;
   return (
@@ -210,7 +219,7 @@ export function SyncRhythm({ days }: { days: HeatDay[] }) {
       summary={view.summary}
       label={view.label}
       title="Sync rhythm"
-      sub="AI spend per day"
+      sub={unit === "usd" ? "AI spend per day" : t("profile.heat.sub", "AI activity per day")}
     />
   );
 }

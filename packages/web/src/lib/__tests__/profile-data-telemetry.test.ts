@@ -24,7 +24,9 @@ test("optional rollout tables leave warning breadcrumbs before fallback", () => 
 });
 
 test("the public route distinguishes missing profiles from backend failures", () => {
-  assert.match(page, /const profile = await getProfile\(handle\)/);
+  // The page reads rows through the one cached loader (lib/profile-public), which calls getProfile.
+  assert.match(page, /const profile = await loadProfileRows\(handle\)/);
+  assert.match(readFileSync("packages/web/src/lib/profile-public.ts", "utf8"), /async \(handle: string\) => getProfile\(handle\)/);
   assert.match(page, /if \(!profile\) notFound\(\)/);
   assert.doesNotMatch(page, /catch\s*(\([^)]*\))?\s*\{/);
 });

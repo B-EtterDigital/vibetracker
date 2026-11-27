@@ -1,5 +1,6 @@
 import { buildInsightsRunwaySource } from "../../lib/insights-runway.ts";
-import { getProfile, type ProfileView } from "../../lib/data.ts";
+import type { ProfileView } from "../../lib/data.ts";
+import { getPublicProfile as getProfile } from "../../lib/profile-public";
 import { buildDemoProfile, DEMO_HANDLE } from "../../lib/demo-profile.ts";
 import { RunwayDecisionConsole } from "./runway-decision-console";
 import { INSIGHTS_SAMPLE_PROFILE } from "./sample-profile";
