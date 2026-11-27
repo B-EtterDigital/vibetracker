@@ -1,5 +1,4 @@
-import { supabaseServer } from "./supabase";
-import type { LeaderRow, Tier } from "./leaderboard";
+import { supabaseServer, supabaseUsageReader } from "./supabase";
 import { publicTrustSignals, type ProfileTrustSignal } from "./profile-trust";
 import { createConsoleTelemetry } from "../../../core/src/telemetry";
 import { normalizeOrchestration, type OrchestrationTrace } from "./profile-orchestration-data";
@@ -21,26 +20,6 @@ function reportOptionalFallback(event: string, error: QueryFailure): void {
     code: error.code ?? "unknown",
     message: error.message,
   }, "warn");
-}
-
-// The two public boards map to the C0VIBE-hosted views. "verified" here surfaces the
-// attested board (real WorkOS accounts); self-reported stays separate (never mixed).
-export async function getLeaderboard(tier: Tier): Promise<LeaderRow[]> {
-  const view = tier === "verified" ? "vibetracker_leaderboard_attested" : "vibetracker_leaderboard_self_reported";
-  const { data, error } = await supabaseServer()
-    .from(view).select("*").order("total_usd", { ascending: false }).limit(100);
-  if (error) {
-    const failure = queryFailure(`leaderboard(${tier})`, error);
-    telemetry.captureError(failure, {
-      area: "web.leaderboard.query",
-      severity: "error",
-      tier,
-      view,
-      code: error.code,
-    });
-    throw failure;
-  }
-  return (data ?? []) as LeaderRow[];
 }
 
 // Browser-capture provider ids carry a "-web" suffix — the same source as the base id. Merge them
@@ -94,7 +73,7 @@ export interface ProfileView {
 }
 
 async function latestFor(filter: { user_id: string } | { identity_id: string } | { handle: string }): Promise<ProfileView["latest"] & { id: string } | null> {
-  const sb = supabaseServer();
+  const sb = supabaseUsageReader();
   let q = sb.from("vibetracker_submissions").select("*").order("created_at", { ascending: false }).limit(1);
   q = "user_id" in filter
     ? q.eq("user_id", filter.user_id)
@@ -107,7 +86,7 @@ async function latestFor(filter: { user_id: string } | { identity_id: string } |
 }
 
 async function trustSignalsFor(submissionId: string): Promise<ProfileTrustSignal[]> {
-  const { data, error } = await supabaseServer()
+  const { data, error } = await supabaseUsageReader()
     .from("vibetracker_submission_trust_signals")
     .select("payload")
     .eq("submission_id", submissionId)
@@ -122,7 +101,7 @@ async function trustSignalsFor(submissionId: string): Promise<ProfileTrustSignal
 }
 
 async function usageDaysFor(submissionId: string): Promise<ProfileView["usageDays"]> {
-  const { data, error } = await supabaseServer()
+  const { data, error } = await supabaseUsageReader()
     .from("vibetracker_submission_daily_usage")
     .select("day,ops,credits,usd")
     .eq("submission_id", submissionId)
@@ -149,7 +128,7 @@ async function usageDaysFor(submissionId: string): Promise<ProfileView["usageDay
 }
 
 async function categoriesFor(submissionId: string): Promise<ProfileView["categories"]> {
-  const { data, error } = await supabaseServer()
+  const { data, error } = await supabaseUsageReader()
     .from("vibetracker_submission_categories")
     .select("category,ops,credits,usd")
     .eq("submission_id", submissionId)
@@ -172,7 +151,7 @@ async function categoriesFor(submissionId: string): Promise<ProfileView["categor
 }
 
 async function providerDaysFor(submissionId: string): Promise<ProfileView["providerDays"]> {
-  const { data, error } = await supabaseServer()
+  const { data, error } = await supabaseUsageReader()
     .from("vibetracker_submission_provider_daily")
     .select("provider,category,day,ops,credits,usd")
     .eq("submission_id", submissionId)
@@ -199,7 +178,7 @@ async function providerDaysFor(submissionId: string): Promise<ProfileView["provi
 }
 
 async function tokenBreakdownFor(submissionId: string): Promise<ProfileView["tokenBreakdown"]> {
-  const { data, error } = await supabaseServer()
+  const { data, error } = await supabaseUsageReader()
     .from("vibetracker_submission_tokens")
     .select("scope,input,output,cache_read,cache_creation")
     .eq("submission_id", submissionId)
@@ -221,7 +200,7 @@ async function tokenBreakdownFor(submissionId: string): Promise<ProfileView["tok
 }
 
 async function agentsFor(submissionId: string): Promise<ProfileView["agents"]> {
-  const { data, error } = await supabaseServer()
+  const { data, error } = await supabaseUsageReader()
     .from("vibetracker_submission_agents")
     .select("agent,active_days,cost,tokens")
     .eq("submission_id", submissionId)
@@ -243,7 +222,7 @@ async function agentsFor(submissionId: string): Promise<ProfileView["agents"]> {
 }
 
 async function providerModelsFor(submissionId: string): Promise<ProfileView["providerModels"]> {
-  const { data, error } = await supabaseServer()
+  const { data, error } = await supabaseUsageReader()
     .from("vibetracker_submission_provider_models")
     .select("provider,model,category,ops,credits,usd")
     .eq("submission_id", submissionId)
@@ -266,7 +245,7 @@ async function providerModelsFor(submissionId: string): Promise<ProfileView["pro
 }
 
 async function nativeMetricsFor(submissionId: string): Promise<NonNullable<ProfileView["nativeMetrics"]>> {
-  const { data, error } = await supabaseServer()
+  const { data, error } = await supabaseUsageReader()
     .from("vibetracker_submission_native_metrics")
     .select("provider,category,output_unit,outputs,duration_seconds")
     .eq("submission_id", submissionId)
@@ -294,7 +273,7 @@ async function nativeMetricsFor(submissionId: string): Promise<NonNullable<Profi
 }
 
 async function toolsFor(submissionId: string): Promise<NonNullable<ProfileView["tools"]>> {
-  const { data, error } = await supabaseServer()
+  const { data, error } = await supabaseUsageReader()
     .from("vibetracker_submission_tools")
     .select("tool,ops")
     .eq("submission_id", submissionId)
@@ -354,7 +333,7 @@ export async function getProfile(handle: string): Promise<ProfileView | null> {
 
     let providers: ProfileView["providers"] = [];
     if (latest) {
-      const { data, error } = await sb.from("vibetracker_submission_providers")
+      const { data, error } = await supabaseUsageReader().from("vibetracker_submission_providers")
         .select("provider,ops,credits,usd")
         .eq("submission_id", latest.id);
       if (error) throw queryFailure("profile.providers", error);

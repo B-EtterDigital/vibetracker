@@ -41,6 +41,17 @@ function mockSupabaseReturning(results: Record<string, QueryResult>) {
 type TelemetryStub = { captureError(error?: unknown): void; addBreadcrumb(event: string): void };
 const QUIET: TelemetryStub = { captureError() {}, addBreadcrumb() {} };
 
+// Which reader touched what, as "anon:<table>" or "usage:<table>". The usage tables hold every
+// viber's totals and must be read with the server-only reader, never as anon.
+const readerLog: string[] = [];
+type MockClient = { from(table: string): unknown; rpc(name: string): unknown };
+function tagged(client: MockClient, tag: string): MockClient {
+  return {
+    from(table: string) { readerLog.push(`${tag}:${table}`); return client.from(table); },
+    rpc(name: string) { readerLog.push(`${tag}:rpc:${name}`); return client.rpc(name); },
+  };
+}
+
 function loadLeaderboardData(supabaseServer: () => unknown, telemetry: TelemetryStub = QUIET) {
   const projectRequire = createRequire(import.meta.url);
   const ts = projectRequire("typescript");
@@ -53,7 +64,12 @@ function loadLeaderboardData(supabaseServer: () => unknown, telemetry: Telemetry
   }).outputText;
   const loaded = { exports: {} as Record<string, unknown> };
   const stubRequire = (id: string) => {
-    if (id === "./supabase") return { supabaseServer };
+    if (id === "./supabase") {
+      return {
+        supabaseServer: () => tagged(supabaseServer() as MockClient, "anon"),
+        supabaseUsageReader: () => tagged(supabaseServer() as MockClient, "usage"),
+      };
+    }
     if (id === "../../../core/src/telemetry") return { createConsoleTelemetry: () => telemetry };
     if (id === "./store-missing") return { storeFunctionMissing };
     throw new Error(`unexpected leaderboard-data import: ${id}`);
@@ -348,4 +364,16 @@ test("a store row is read strictly: only an explicit true shares cost or lists a
   const fetchLeaderboard = testRuntime.exports.fetchLeaderboard as (filters: unknown) => Promise<Array<Record<string, unknown>>>;
   const all = await fetchLeaderboard({ category: "all", sort: "ops" });
   assert.deepEqual(all.map((row) => [row.handle, row.costHidden, row.totalUsd]), [["LegacyViber", true, 0], ["ada", true, 0]]);
+});
+
+test("usage rows are read with the server-only reader; the identity view and the visibility function as anon", async () => {
+  readerLog.length = 0;
+  const testRuntime = runtime(EVERYONE_SHARES);
+  const fetchLeaderboard = testRuntime.exports.fetchLeaderboard as (filters: unknown) => Promise<unknown>;
+  await fetchLeaderboard({ category: "all", sort: "ops" });
+  assert.deepEqual([...readerLog].sort(), [
+    "anon:rpc:vibetracker_board_visibility",
+    "anon:vibetracker_public_identities",
+    "usage:vibetracker_submissions",
+  ]);
 });

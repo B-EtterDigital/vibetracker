@@ -1,5 +1,5 @@
 import { createConsoleTelemetry } from "../../../core/src/telemetry";
-import { supabaseServer } from "./supabase";
+import { supabaseServer, supabaseUsageReader } from "./supabase";
 import { storeFunctionMissing } from "./store-missing";
 import type {
   CategoryRank,
@@ -145,9 +145,10 @@ export async function fetchBoardVisibility(): Promise<BoardVisibility> {
 }
 
 export async function fetchLatestEntries(): Promise<LatestEntry[]> {
+  // Usage rows come through the server-only reader; the identity view is public and stays anon.
   const sb = supabaseServer();
   const [submissionResult, identityResult] = await Promise.all([
-    sb.from("vibetracker_submissions")
+    supabaseUsageReader().from("vibetracker_submissions")
       .select(`
         id,identity_id,handle,created_at,
         vibetracker_submission_provider_daily(category,day,ops,credits,usd),

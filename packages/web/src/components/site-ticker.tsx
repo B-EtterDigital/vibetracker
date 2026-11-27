@@ -3,7 +3,7 @@
 // the server (revalidates with the layout), animated with a pure-CSS marquee that respects
 // prefers-reduced-motion. The item list is duplicated once so the loop is seamless.
 
-import { supabaseServer } from "../lib/supabase";
+import { supabaseUsageReader } from "../lib/supabase";
 import { createConsoleTelemetry } from "../../../core/src/telemetry";
 import { CLI_RUNNER } from "../lib/cli-command.ts";
 import { fetchBoardFacts } from "../lib/leaderboard-cached";
@@ -33,7 +33,7 @@ async function tickerFacts(): Promise<TickerFacts | null> {
   try {
     const [board, { data: tokenRows, error: tokenError }] = await Promise.all([
       fetchBoardFacts(),
-      supabaseServer().from("vibetracker_submissions")
+      supabaseUsageReader().from("vibetracker_submissions")
         .select("handle,total_tokens,created_at")
         .not("total_tokens", "is", null)
         .order("created_at", { ascending: false })
