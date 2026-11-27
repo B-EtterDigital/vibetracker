@@ -484,8 +484,16 @@ html[data-vu-embed] .vdeck-lede, html[data-vu-embed] .vdeck-bar { padding-inline
 /* The host sizes the frame from the posted height, so the frame itself never scrolls. */
 html[data-vu-embed="fit"] { overflow: hidden; }
 
-/* On paper the measured instrument plates stay dark, like prints mounted on a light wall. */
-[data-vu-theme="light"] .vprofile .vprofile-panel { background-color: #0d1419; color: #eef7f4; }
+/* On paper the measured instrument plates are re-inked by inverting lightness and keeping hue:
+   their dark surface becomes paper, mint ink becomes dark ink, and every series colour keeps its
+   hue. The plates were drawn with literal dark-theme colours, so this is a bridge that makes
+   them read correctly in light today; the lasting fix is to move them onto the --vu-* tokens.
+   Photographs and logos are inverted back so they stay true. The filter is a per-pixel colour
+   operation on a static layer, not a blur. */
+[data-vu-theme="light"] .vprofile .vprofile-panel { filter: invert(1) hue-rotate(180deg); }
+[data-vu-theme="light"] .vprofile .vprofile-panel img,
+[data-vu-theme="light"] .vprofile .vprofile-panel picture,
+[data-vu-theme="light"] .vprofile .vprofile-panel video { filter: invert(1) hue-rotate(180deg); }
 
 /* ------------------------------------------------------------------ idle + reduced motion */
 
@@ -517,8 +525,7 @@ html[data-vu-motion="idle"] *::after { animation-play-state: paused !important; 
   .vroster-row { grid-template-columns: 2.2ch minmax(0, 1fr) 5ch; }
   .vroster-bar, .vroster-meta { display: none; }
   .vdeck-tab { padding: 12px 12px 11px; letter-spacing: 0.1em; }
-  /* The plates keep their own surface on a light page, so their dark-ink text stays readable. */
-  [data-vu-theme="light"] .vprofile .vprofile-panel { padding: 14px; border: 0; }
+  /* Below 700px the plates shed their frame and surface; inverted, their ink is already dark. */
 }
 @media (max-width: 420px) {
   .vhex-node { font-size: 8.5px; letter-spacing: 0.06em; padding: 3px 3px; }

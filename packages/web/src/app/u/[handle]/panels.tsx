@@ -182,8 +182,11 @@ export function SignalProgress({ tier, progress }: { tier: SignalTierName; progr
   );
 }
 
-export function UsagePanel({ days, providers = [] }: { days: ChartDay[]; providers?: ProviderSeries[] }) {
-  const sub = providers.length > 0 ? "usd/day · click a source" : "usd/day";
+// showCost false: the owner has not shared cost, the series carry no amounts and the chart plots
+// operations, so the panel must not call itself a dollar chart.
+export function UsagePanel({ days, providers = [], showCost = true }: { days: ChartDay[]; providers?: ProviderSeries[]; showCost?: boolean }) {
+  const unit = showCost ? "usd/day" : "per day";
+  const sub = providers.length > 0 ? `${unit} · click a source` : unit;
   return (
     <section className="vprofile-panel vprofile-usage">
       <PanelHead title="Usage over time" sub={sub} />

@@ -493,7 +493,7 @@ export async function renderProfile({ handle, pass = null, theme = "dark", embed
   }
 
   if (can.activity_timeline) {
-    if (reveal.chart) add("usage", "full", <UsagePanel days={shown.usageDays} providers={chartSeries} key="usage" />);
+    if (reveal.chart) add("usage", "full", <UsagePanel days={shown.usageDays} providers={chartSeries} showCost={showCost} key="usage" />);
     if (reveal.rhythm) {
       const heatDays = profile.usageDays.map((d) => ({ date: d.date, ops: d.ops, usd: d.usd }));
       add("hero", "full", <SyncRhythm days={showCost ? heatDays : spendPercentiles(heatDays)} unit={showCost ? "usd" : "level"} key="rhythm" />);
