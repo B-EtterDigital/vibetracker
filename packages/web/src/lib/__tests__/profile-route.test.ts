@@ -58,6 +58,8 @@ function loadUsefulDataModule() {
     if (id === "../../../lib/provider-logos") return { logoPath: (id: string) => id === "suno" ? "/provider-logos/suno.svg" : null };
     if (id === "../../../../../adapters/src/index") return { PROVIDERS: [{ id: "suno", label: "Suno", categories: ["music"] }, { id: "openai", label: "OpenAI", categories: ["coding"] }] };
     if (id === "./profile-infographic") return { INFO_RAMP: ["#2ee8d6"] };
+    // The real naming rule for imported history: "viberank" is shown as imported.
+    if (id === "../../../lib/import-label") return { importLabel: (p: string) => (p === "viberank" ? "Imported from Viberank" : null), importBlurb: () => null };
     throw new Error(`unexpected profile-useful-data import: ${id}`);
   };
   new Function("require", "exports", "module", source)(stubRequire, loaded.exports, loaded);

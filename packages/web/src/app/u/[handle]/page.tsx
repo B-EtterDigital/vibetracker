@@ -58,6 +58,7 @@ import {
   buildToolBrands,
   canonicalProvider,
   canonicalToolBrandId,
+  importLabel,
   formatNativeCounts,
   summarizeUsageDays,
   type ProfilePanel,
@@ -109,7 +110,7 @@ function shareLabel(usd: number, total: number): string {
 }
 
 function providerLabel(id: string): string {
-  return PROVIDERS.find((d) => d.id === id)?.label ?? id;
+  return importLabel(id) ?? PROVIDERS.find((d) => d.id === id)?.label ?? id;
 }
 
 function compactNumber(value: number): string {
@@ -120,7 +121,7 @@ function compactNumber(value: number): string {
 }
 
 function primaryCategory(id: string): string {
-  return PROVIDERS.find((d) => d.id === canonicalProvider(id) || d.id === id)?.categories[0] ?? "other";
+  return importLabel(id) ? "coding" : PROVIDERS.find((d) => d.id === canonicalProvider(id) || d.id === id)?.categories[0] ?? "other";
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }) {
@@ -385,8 +386,7 @@ export async function renderProfile({ handle, pass = null, theme = "dark", embed
       title: `Last tracked usage was ${fmtDate(activity.lastActive)}`,
     });
   }
-  // Credits are what a provider bills in, so they are shown only with cost.
-  if (showCost && totalCredits > 0) {
+  if (showCost && totalCredits > 0) { // credits are what a provider bills in: shown only with cost
     heroMetrics.push({
       label: "Credits burned",
       value: formatInt(totalCredits),

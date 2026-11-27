@@ -1,4 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
+import { importBlurb, importLabel } from "../../../lib/import-label";
+export { importLabel };
 import { formatInt } from "../../../lib/leaderboard";
 import type { ProfileView } from "../../../lib/data";
 import { nativeUsageLine } from "../../../lib/native-usage-metrics";
@@ -37,11 +39,12 @@ export function canonicalProvider(id: string): string {
 
 function providerLabel(id: string): string {
   const canonical = canonicalProvider(id);
-  return AGENT_NAME[canonical] ?? PROVIDERS.find((provider) => provider.id === canonical)?.label ?? canonical;
+  return importLabel(canonical) ?? AGENT_NAME[canonical] ?? PROVIDERS.find((provider) => provider.id === canonical)?.label ?? canonical;
 }
 
 function primaryCategory(id: string): string {
   const canonical = canonicalProvider(id);
+  if (importLabel(canonical)) return "coding";
   return PROVIDERS.find((provider) => provider.id === canonical)?.categories[0] ?? "other";
 }
 
@@ -281,7 +284,7 @@ export function buildToolBrands(profile: ProfileView, providersByUsd: ProfileVie
       to: brand.to,
       ink: brand.ink,
       logo: brand.logo,
-      blurb: TOOL_BLURBS[id] ?? `${providerLabel(id)} — part of this viber's tracked AI stack.`,
+      blurb: importBlurb(id) ?? TOOL_BLURBS[id] ?? `${providerLabel(id)} — part of this viber's tracked AI stack.`,
       stats: usage ? { ops: usage.ops, credits: usage.credits, usd: usage.usd } : undefined,
     };
   });
